@@ -51,6 +51,7 @@ window.PL = window.PL || {};
     const canvas = document.getElementById('game-canvas');
     resizeCanvas(canvas);
 
+    PL.Quality.load();
     PL.Game.init(canvas);
     PL.World.setArena('arena', 1200);
     PL.UI.init();
@@ -65,11 +66,15 @@ window.PL = window.PL || {};
 
     let last = performance.now();
     function loop(now) {
-      const dt = (now - last) / 1000;
+      // rAF timestamps can be slightly earlier than the performance.now() taken at start: never step backwards.
+      const dt = Math.max(0, (now - last) / 1000);
+      PL.Quality.sample(dt * 1000, PL.Game.running && !PL.Game.paused);
       last = now;
+      const frozen = PL.Game.inHitStop; // input pressed during a hit-stop must survive until the game simulates again
       PL.Game.update(Math.min(dt, 0.05));
       PL.Game.render(Math.min(dt, 0.05));
-      PL.Input.frameReset();
+      // Presses made during a hit-stop freeze are kept until the game simulates again.
+      if (!frozen && !PL.Game.inHitStop) PL.Input.frameReset();
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);

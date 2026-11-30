@@ -17,6 +17,8 @@ const T = {
 };
 
 const THEMES = {
+  // 2.0: outdoor winter forest, only used for the Ancient White Bear (built by taiga.js)
+  taiga: { outdoor: true, ambient: 1.0, tint: [0.95, 0.99, 1.08], fx: 'snowfall', fxColor: '#ffffff' },
   arena: {
     wall: ['brick', T.hallWall], wainscot: ['vplanks', T.hallWood], floorTop: ['planks', T.floorPlank], floor: ['brick', T.redBrick],
     ceiling: ['planks', T.ceilWood], side: ['bigBrick', T.greyStone], sky: SKY_SNOW, snow: true, ambient: 0.66, tint: [1.0, 0.95, 1.1],
@@ -113,6 +115,7 @@ PL.World = {
 
   _build() {
     const th = THEMES[this.theme];
+    if (th.outdoor) { PL.Taiga.build(this); return; }
     const gy = this.groundY;
     const W = this.width - LX0 * 2, H = ABOVE + BELOW;
     const c = document.createElement('canvas');
@@ -358,6 +361,7 @@ PL.World = {
     this._time += dt || 1 / 60;
     const th = THEMES[this.theme];
     const t = this._time;
+    if (th.outdoor) PL.Taiga.renderBackdrop(ctx, camX, this);
     if (this._layer) ctx.drawImage(this._layer, LX0 - camX, this.groundY - ABOVE);
     const fr = Math.floor(t * 9);
     for (const d of this._dyn) {
@@ -377,6 +381,11 @@ PL.World = {
         PL.Lighting.add(d.x, d.y, 70, 0.5, true);
       } else if (d.type === 'glow') {
         PL.Lighting.add(d.x, d.y, d.r || 56, d.i || 0.45, false, d.color);
+      } else if (d.type === 'campfire') {
+        ctx.drawImage(PL.Tiles.flame(fr + 1), sx - 5, d.y - 3);
+        ctx.drawImage(PL.Tiles.flame(fr + 2), sx - 1, d.y - 6);
+        ctx.drawImage(PL.Tiles.smallFlame(fr), sx + 3, d.y - 1);
+        PL.Lighting.add(d.x, d.y, 90 + (fr % 3) * 4, 0.9, true);
       } else if (d.type === 'forge') {
         ctx.drawImage(PL.Tiles.flame(fr + seed), sx - 7, d.y - 4);
         ctx.drawImage(PL.Tiles.flame(fr + seed + 1), sx - 1, d.y - 6);
@@ -411,18 +420,25 @@ PL.World = {
     const top = this.groundY - (PL.VIEW_H - 48), x0 = camX, x1 = camX + PL.VIEW_W;
     for (const d of this._dyn) {
       if (d.x < x0 - 20 || d.x > x1 + 20) continue;
-      const rate = d.type === 'torch' ? 2.5 : d.type === 'forge' ? 4 : d.type === 'chandelier' ? 1.2 : 0;
+      const rate = d.type === 'torch' ? 2.5 : (d.type === 'forge' || d.type === 'campfire') ? 4 : d.type === 'chandelier' ? 1.2 : 0;
       if (rate && Math.random() < dt * rate) {
-        const ex = d.type === 'torch' ? d.x + 3 : d.type === 'forge' ? d.x + PL.U.rand(-4, 4) : d.x + PL.U.choose([4, 14, 24]);
+        const ex = d.type === 'torch' ? d.x + 3 : (d.type === 'forge' || d.type === 'campfire') ? d.x + PL.U.rand(-4, 4) : d.x + PL.U.choose([4, 14, 24]);
         fx.push({ x: ex + PL.U.rand(-1, 1), y: d.y + 1, vx: PL.U.rand(-6, 6), vy: -PL.U.rand(14, 32), t: 0, life: PL.U.rand(0.7, 1.5), c: PL.U.choose(['#ffd04a', '#ff8a2a', '#fff0a0']), a: 1, s: 1, wob: 2 });
       }
     }
     let motes = 0;
     for (const p of fx) if (p.mote) motes++;
-    for (; motes < 34; motes++) {
+    for (const want = th.outdoor ? 0 : PL.Quality.low ? 12 : 34; motes < want; motes++) {
       fx.push({ mote: true, x: PL.U.rand(x0, x1), y: PL.U.rand(top, this.groundY - 4), vx: PL.U.rand(-4, 4), vy: PL.U.rand(-3, 2), t: 0, life: PL.U.rand(4, 9), c: '#ffeccc', a: 0.35, s: 1, wob: 3 });
     }
-    if (th.fx && Math.random() < dt * 14) {
+    if (th.fx === 'snowfall') {
+      // steady snowfall with a light wind from the right; big near flakes and small far ones
+      const n = Math.random() < dt * (PL.Quality.low ? 18 : 45) ? 1 : 0;
+      for (let i = 0; i < n; i++) {
+        const near = Math.random() < 0.3;
+        fx.push({ x: PL.U.rand(x0, x1 + 120), y: top - 4, vx: -PL.U.rand(8, 22), vy: PL.U.rand(near ? 26 : 14, near ? 40 : 24), t: 0, life: 14, c: near ? '#ffffff' : '#e6eef6', a: near ? 0.95 : 0.7, s: near ? 2 : 1, wob: near ? 8 : 4 });
+      }
+    } else if (th.fx && Math.random() < dt * (PL.Quality.low ? 6 : 14)) {
       const k = th.fx, c = th.fxColor;
       if (k === 'embers') fx.push({ x: PL.U.rand(x0, x1), y: this.groundY - 2, vx: PL.U.rand(-8, 8), vy: -PL.U.rand(20, 45), t: 0, life: PL.U.rand(1.5, 3), c: PL.U.choose([c, '#ffd04a', '#ff5a1a']), a: 1, s: PL.U.choose([1, 1, 2]), wob: 4 });
       else if (k === 'ash') fx.push({ x: PL.U.rand(x0, x1), y: top, vx: PL.U.rand(-6, 6), vy: PL.U.rand(10, 22), t: 0, life: 7, c, a: 0.7, s: 1, wob: 5 });
@@ -432,7 +448,7 @@ PL.World = {
       p.t += dt;
       p.x += (p.vx + Math.sin(p.t * 2 + p.y * 0.1) * p.wob) * dt;
       p.y += p.vy * dt;
-      if (p.t >= p.life || p.x < x0 - 30 || p.x > x1 + 30) return false;
+      if (p.t >= p.life || p.x < x0 - 30 || p.x > x1 + 150 || p.y > this.groundY + 2) return false;
       const u = p.t / p.life;
       ctx.globalAlpha = p.a * Math.min(1, u * 5, (1 - u) * 3.3);
       ctx.fillStyle = p.c;
@@ -456,7 +472,9 @@ PL.World = {
       g.fillRect(0, 0, c.width, c.height);
       this._vig = c; this._vigKey = key;
     }
+    if (THEMES[this.theme].outdoor) ctx.globalAlpha = 0.45; // open sky: only a soft frame
     ctx.drawImage(this._vig, 0, 0);
+    ctx.globalAlpha = 1;
   },
 
   _drawWindow(ctx, sx, y, wx, th, t) {

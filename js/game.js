@@ -22,7 +22,7 @@ PL.Game = (function () {
     mode = modeInstance;
     enemies = [];
     sessionStats = { kills: 0, xp: 0 };
-    clearTriggered = false; defeatHandled = false; ending = null;
+    clearTriggered = false; defeatHandled = false; ending = null; hitStopT = 0;
     PL.Particles.clear(); PL.Projectiles.clear(); PL.Hazards.clear(); PL.Pickups.clear(); PL.Allies.clear();
     mode.init(exposed);
     player.y = PL.World.groundY;
@@ -96,10 +96,20 @@ PL.Game = (function () {
   function finishVictory(info) { if (!ending) ending = { victory: true, info, t: 1.4 }; }
   function finishDefeat(info) { if (!ending) ending = { victory: false, info, t: 1.6 }; }
 
+  // Hit-stop: the action freezes for a few hundredths of a second when a blow lands, which sells its weight.
+  let hitStopT = 0;
+  function hitStop(sec) { if (!ending) hitStopT = Math.max(hitStopT, Math.min(sec, 0.12)); }
+
   function update(dt) {
     if (!running || paused || !player) return;
     dt = Math.min(dt, 0.033);
     const realDt = dt;
+    if (hitStopT > 0) {
+      hitStopT -= realDt;
+      PL.World.camera.update(realDt, player.x);
+      PL.UI.updateHUD(exposed);
+      return;
+    }
     if (ending) dt *= 0.35;
 
     player.update(dt, enemies);
@@ -147,6 +157,7 @@ PL.Game = (function () {
 
   function render(dt) {
     if (!canvas) return;
+    PL.CharSprites.beginFrame();
     ctx.imageSmoothingEnabled = false;
     // One integer camera position per frame keeps every layer on the same pixel grid.
     const camX = Math.round(PL.World.camera.offsetX());
@@ -174,6 +185,7 @@ PL.Game = (function () {
     PL.Particles.render(ctx, camX);
     ctx.restore();
     PL.World.renderVignette(ctx);
+    PL.CharSprites.endFrame();
   }
 
   const exposed = {
@@ -188,7 +200,8 @@ PL.Game = (function () {
   };
 
   return {
-    init, startRun, update, render, pause, resume, stop,
+    init, startRun, update, render, pause, resume, stop, hitStop,
+    get inHitStop() { return hitStopT > 0; },
     get player() { return player; },
     get enemies() { return enemies; },
     get running() { return running; },

@@ -6,6 +6,7 @@ PL.Ally = class Ally extends PL.Entity {
   constructor(owner, x, opts) {
     const id = 'death_knight';
     super(x, PL.World.groundY, PL.CharSprites.width(id), PL.CharSprites.height(id));
+    PL.CharSprites.prewarm(id, [{ style: 'swing', from: 3.3, to: 0.4 }], true);
     this.spriteId = id;
     this.owner = owner;
     this.slot = opts.slot || 0;

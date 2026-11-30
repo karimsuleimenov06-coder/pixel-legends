@@ -121,6 +121,7 @@ PL.Tiles = (function () {
   ];
   const FLAME_PAL = { Y: '#fff4b0', y: '#ffd04a', o: '#ff8a2a', r: '#d8481a' };
   function flame(frame) {
+    frame = ((Math.floor(frame) % FLAMES.length) + FLAMES.length) % FLAMES.length;
     return memo('flame|' + frame, () => {
       const b = new (Buf())(5, 5);
       b.grid(FLAMES[frame % FLAMES.length], FLAME_PAL, 0, 0);
@@ -128,6 +129,7 @@ PL.Tiles = (function () {
     });
   }
   function smallFlame(frame) {
+    frame = ((Math.floor(frame) % 2) + 2) % 2;
     return memo('sflame|' + frame, () => {
       const b = new (Buf())(3, 4);
       b.grid(frame % 2 ? ['.y.', 'yYo', 'oYo', '.o.'] : ['y..', 'yYy', 'oYo', '.o.'], FLAME_PAL, 0, 0);

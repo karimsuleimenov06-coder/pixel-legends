@@ -104,7 +104,7 @@ PL.Modes.Tournament = class Tournament extends SequentialMode {
     game.world.setArena('arena', 1000);
     if (first) game.spawnPlayerAt(180); else game.repositionPlayer(180);
     if (plan.pool === 'boss') {
-      const def = PL.U.choose(PL.BOSS_DEFS);
+      const def = PL.U.choose(PL.BOSS_DEFS.filter(d => !d.exclusive));
       game.enemies = [PL.createBoss(def, 720, plan.mult)];
       game.announceBoss(def.name);
     } else if (plan.pool === 'duo') {

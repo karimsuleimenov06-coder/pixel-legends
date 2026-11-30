@@ -49,7 +49,7 @@ PL.BOSS_DEFS = [
     ]
   },
   {
-    id: 'shadow_queen', name: 'Королева Теней', hp: 820, dmg: 13, def: 6, spd: 105, xp: 440, arena: 'voidrealm',
+    id: 'shadow_queen', name: 'Королева Теней', hp: 980, dmg: 14, def: 6, spd: 105, xp: 440, arena: 'voidrealm',
     projColor: '#d02fff',
     phases: [
       { hpFrac: 1.0, spdMult: 1, dmgMult: 1, attacks: ['meleeSwing', 'projectileBarrage'] },
@@ -71,6 +71,16 @@ PL.BOSS_DEFS = [
       { hpFrac: 1.0, spdMult: 1, dmgMult: 1, attacks: ['meleeSwing', 'dashCharge'] },
       { hpFrac: 0.6, spdMult: 1.05, dmgMult: 1.1, attacks: ['meleeSwing', 'dashCharge', 'groundSpikes'] },
       { hpFrac: 0.25, spdMult: 1.15, dmgMult: 1.25, attacks: ['meleeSwing', 'dashCharge', 'groundSpikes', 'beamJudgment'] }
+    ]
+  },
+  {
+    // Main boss of the Ice Taiga (2.0). Fights only in its own forest arena; not drawn into tournaments.
+    id: 'ancient_bear', name: 'Древний белый медведь', hp: 1500, dmg: 16, def: 12, spd: 82, xp: 650, arena: 'taiga',
+    exclusive: true, reachBonus: 38, fxColor: '#e8f2ff', projColor: '#e8f2ff',
+    phases: [
+      { hpFrac: 1.0, spdMult: 1, dmgMult: 1, attacks: ['meleeSwing', 'dashCharge'] },
+      { hpFrac: 0.65, spdMult: 1.1, dmgMult: 1.1, attacks: ['meleeSwing', 'dashCharge', 'aoeSlam', 'roar'] },
+      { hpFrac: 0.3, spdMult: 1.25, dmgMult: 1.25, attacks: ['maul', 'dashCharge', 'aoeSlam', 'roar'] }
     ]
   }
 ];

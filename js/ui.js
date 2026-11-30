@@ -41,6 +41,12 @@ PL.UI = (function () {
     shieldWall: ['..MMMMMMMM..', '.MBBBBBBBBM.', '.MbBBYYBBBM.', '.MBBYYYYBBM.', '.MBBBYYBBBM.', '.MBBBYYBBBM.', '..MBBBBBBM..', '..MBBBBBBM..', '...MBBBBM...', '....MBBM....', '.....MM.....', '............'],
     shieldCharge: ['............', '.....MMMM...', '....MBBBBM..', 'C.C.MBYYBM..', '....MBYYBM..', 'CC.CMBBBBM..', '....MBYYBM..', 'C.C.MBBBBM..', '.....MBBM...', '......MM....', '............', '............'],
     atkHoly: ['.........YY.', '........YWWY', '........YWWY', '.........YY.', '........w...', '.......w....', '......w.....', '.....w......', '....w.......', '...w........', '..w.........', '.w..........'],
+    spearThrow: ['............', '..........WW', '.........WMW', '........WMW.', '.......RR...', '......hR....', '.....h......', '....h.......', '...h........', '..h.....C.C.', '.h.....C.C..', 'h...........'],
+    skyFall: ['.....WW.....', '.....MW.....', '.....MW.....', '.....RR.....', '.....hh.....', '.....hh.....', '.....hh.....', '.Y...hh...Y.', '..Y..hh..Y..', '.OYOYOOYOYO.', 'GGGGGGGGGGGG', 'gggggggggggg'],
+    parry: ['....Y..Y....', '...Y....Y...', '..Y.WWWW.Y..', '.Y.WHHHHW.Y.', '..WHHWWHHW..', '..WHWHHWHW..', '..WHWHHWHW..', '..WHHWWHHW..', '.Y.WHHHHW.Y.', '..Y.WWWW.Y..', '...Y....Y...', '....Y..Y....'],
+    hundredFists: ['............', '.HH...HH....', 'HWWH.HWWH.Y.', 'HWWH.HWWH..Y', '.HH...HH..Y.', '...HH...HH..', '..HWWH.HWWH.', '..HWWH.HWWH.', '...HH...HH..', '.HH...HH....', 'HWWH.HWWH...', '.HH...HH....'],
+    atkFist: ['............', '............', '....HHHH....', '...HWWWWH...', '..HWHWHWWH..', '..HWWWWWWH..', '..HWWWWWWH..', '...HWWWWH...', '....HhhH....', '....hhhh....', '............', '............'],
+    atkSpear: ['..........WW', '.........WMW', '........WMW.', '.......RR...', '......hR....', '.....h......', '....h.......', '...h........', '..h.........', '.h..........', 'h...........', '............'],
     aimedShot: ['.....RR.....', '.....RR.....', '...RRRRRR...', '..R..RR..R..', '.R...RR...R.', 'RRRRRWWRRRRR', 'RRRRRWWRRRRR', '.R...RR...R.', '..R..RR..R..', '...RRRRRR...', '.....RR.....', '.....RR.....']
   };
   function icon(name) {
@@ -71,7 +77,7 @@ PL.UI = (function () {
       slot.title = ab.name;
       setTouchIcon(ab.key, ab.id);
     }
-    const ATTACK_ICON = { greatsword: 'atkSword', staff: 'atkStaff', dagger: 'atkDagger', bow: 'atkBow', skullStaff: 'atkSkull', holyStaff: 'atkHoly' };
+    const ATTACK_ICON = { greatsword: 'atkSword', staff: 'atkStaff', dagger: 'atkDagger', bow: 'atkBow', skullStaff: 'atkSkull', holyStaff: 'atkHoly', fists: 'atkFist', spear: 'atkSpear' };
     setTouchIcon('light', ATTACK_ICON[PL.CLASSES[classId].weaponKind] || 'atkSword');
     setTouchIcon('heavy', 'heavy');
     setTouchIcon('jump', 'jump');
@@ -87,7 +93,7 @@ PL.UI = (function () {
 
   const MODE_DEFS = [
     { id: 'single', art: 'orc_brute', title: 'Одиночные битвы', desc: 'Сразись с одним сильным противником — обычным или элитным.' },
-    { id: 'bossrush', art: 'bone_king', title: 'Босс-раш', desc: 'Пройди всех пятерых боссов подряд без возврата в меню.' },
+    { id: 'bossrush', art: 'bone_king', title: 'Босс-раш', desc: 'Пройди всех шестерых боссов подряд — финал в Ледяной тайге с Древним белым медведем.' },
     { id: 'survival', art: 'shadow_wolf', title: 'Выживание', desc: 'Бесконечные волны врагов. Как долго ты продержишься?' },
     { id: 'tournament', art: 'rival_captain', title: 'Турнир', desc: '6 раундов нарастающей сложности: враги, элиты и финальный босс.' },
     { id: 'duel', art: 'rival_blade', title: 'Дуэли', desc: 'Честный бой один на один против именитого соперника.' }
@@ -149,7 +155,7 @@ PL.UI = (function () {
       let progress = '';
       if (m.id === 'survival') progress = `Лучшая волна: ${g.modeProgress.survivalBestWave}`;
       else if (m.id === 'tournament') progress = `Лучший раунд: ${g.modeProgress.tournamentBestRound}/6`;
-      else if (m.id === 'bossrush') progress = `Боссов пройдено подряд: ${g.modeProgress.bossRushBestCleared}/5`;
+      else if (m.id === 'bossrush') progress = `Боссов пройдено подряд: ${g.modeProgress.bossRushBestCleared}/${PL.BOSS_DEFS.length}`;
       else if (m.id === 'duel') progress = `Побед в дуэлях: ${g.modeProgress.duelsWon}`;
       else if (m.id === 'single') progress = `Побед: ${g.modeProgress.singleBattlesWon}`;
       card.innerHTML = `<div class="mode-art"></div><div class="mode-title">${m.title}</div><div class="mode-desc">${m.desc}</div><div class="mode-progress">${progress}</div>`;
@@ -284,12 +290,12 @@ PL.UI = (function () {
     body.innerHTML = '';
     const g = PL.Save.getGlobal();
     const rows = [
-      ['Побед боссов подряд (рекорд)', `${g.modeProgress.bossRushBestCleared}/5`],
+      ['Побед боссов подряд (рекорд)', `${g.modeProgress.bossRushBestCleared}/${PL.BOSS_DEFS.length}`],
       ['Лучшая волна выживания', g.modeProgress.survivalBestWave],
       ['Лучший раунд турнира', `${g.modeProgress.tournamentBestRound}/6`],
       ['Побед в дуэлях', g.modeProgress.duelsWon],
       ['Побед в одиночных битвах', g.modeProgress.singleBattlesWon],
-      ['Боссов повержено (всего видов)', `${g.modeProgress.bossesDefeated.length}/5`]
+      ['Боссов повержено (всего видов)', `${g.modeProgress.bossesDefeated.length}/${PL.BOSS_DEFS.length}`]
     ];
     for (const id of PL.CLASS_LIST) {
       const p = PL.Save.getClassProfile(id);
@@ -468,6 +474,7 @@ PL.UI = (function () {
         case 'go-mode-select': buildModeCards(); showScreen('mode'); break;
         case 'go-stats': renderStats(); showScreen('stats'); break;
         case 'fullscreen': enterFullscreen(); break;
+        case 'toggle-graphics': PL.Quality.cycle(); updateGraphicsLabel(); break;
         case 'go-skilltree': renderSkillTree(); showScreen('skilltree'); break;
         case 'go-back-from-skilltree': showScreen('mode'); break;
         case 'wipe-save': confirmWipe(); break;
@@ -481,7 +488,14 @@ PL.UI = (function () {
     });
   }
 
+  function updateGraphicsLabel() {
+    const b = el('btn-graphics');
+    if (b) b.textContent = 'Графика: ' + PL.Quality.label();
+  }
+
   function init() {
+    updateGraphicsLabel();
+    PL.Quality.onChange(updateGraphicsLabel);
     document.querySelector('.hp-bar').insertBefore(icon('heart'), document.querySelector('.hp-bar').firstChild);
     document.querySelector('.nrg-bar').insertBefore(icon('star'), document.querySelector('.nrg-bar').firstChild);
     buildClassCards();

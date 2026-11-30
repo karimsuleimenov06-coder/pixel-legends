@@ -38,7 +38,9 @@ PL.Particles = (function () {
 
   // Sprite shatters into its own pixels, which fly away from the hit and bounce on the floor.
   function shatter(x, y, pix, awayDir, big) {
-    for (const q of pix.list) {
+    const stride = PL.Quality && PL.Quality.low ? 2 : 1;
+    for (let i = 0; i < pix.list.length; i += stride) {
+      const q = pix.list[i];
       list.push({
         x: x + q.dx, y: y + q.dy, vx: q.dx * PL.U.rand(2, 6) + awayDir * PL.U.rand(30, 150) * (big ? 1.4 : 1),
         vy: -PL.U.rand(60, 240) + q.dy * 1.5, life: 0, maxLife: PL.U.rand(1.0, 1.8), size: pix.size, color: q.c,
@@ -78,6 +80,10 @@ PL.Particles = (function () {
 
   function update(dt) {
     dt = Math.min(dt, 0.05);
+    // Hard cap: when effects pile up, the oldest particles go first.
+    const cap = PL.Quality && PL.Quality.low ? 320 : 900;
+    if (list.length > cap) list.splice(0, list.length - cap);
+    if (texts.length > 40) texts.splice(0, texts.length - 40);
     list = list.filter(p => {
       p.life += dt;
       if (p.life >= p.maxLife) return false;
@@ -162,6 +168,7 @@ PL.Particles = (function () {
   }
 
   function clear() { list = []; texts = []; }
+  function count() { return list.length; }
 
-  return { spawnSpark, spawnSlash, spawnJet, shatter, spawnBurst, spawnExplosion, spawnDust, spawnFloatText, hitNumber, update, render, clear };
+  return { count, spawnSpark, spawnSlash, spawnJet, shatter, spawnBurst, spawnExplosion, spawnDust, spawnFloatText, hitNumber, update, render, clear };
 })();

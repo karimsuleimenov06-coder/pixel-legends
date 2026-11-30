@@ -2,7 +2,8 @@
 window.PL = window.PL || {};
 
 PL.Save = (function () {
-  const KEY = 'pixelLegendsSave_v1';
+  const KEY = 'pixelLegendsSave_v1'; // the key stays the same across versions so old progress is found
+  const VERSION = 2;                  // 2 = Pixel Legends 2.0
   let data = null;
 
   function defaultProfile() {
@@ -19,7 +20,7 @@ PL.Save = (function () {
     const classes = {};
     for (const id of PL.CLASS_LIST) classes[id] = defaultProfile();
     return {
-      version: 1,
+      version: VERSION,
       lastClass: null,
       classes,
       global: {
@@ -36,18 +37,41 @@ PL.Save = (function () {
     };
   }
 
+  function backup(suffix, raw) {
+    try { if (raw && !localStorage.getItem(KEY + suffix)) localStorage.setItem(KEY + suffix, raw); } catch (e) { /* ignore */ }
+  }
+
+  // Skill nodes that no longer exist in a class tree are dropped and their points refunded.
+  function sanitizeSkills(id, prof) {
+    const tree = (PL.CLASSES[id] && PL.CLASSES[id].skillTree) || [];
+    const seen = new Set();
+    const kept = [];
+    for (const nodeId of prof.skills || []) {
+      const node = tree.find(n => n.id === nodeId);
+      if (node && !seen.has(nodeId)) { kept.push(nodeId); seen.add(nodeId); }
+      else if (!node) prof.unspentSkillPoints += 1;
+    }
+    prof.skills = kept;
+  }
+
   function load() {
     if (data) return data;
+    let raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
     try {
-      const raw = localStorage.getItem(KEY);
       data = raw ? JSON.parse(raw) : defaultData();
-      data = PL.U.mergeDefaults(data, defaultData());
-      for (const id of PL.CLASS_LIST) {
-        data.classes[id] = PL.U.mergeDefaults(data.classes[id] || {}, defaultProfile());
-      }
     } catch (e) {
+      backup('_corrupt', raw);      // never silently overwrite an unreadable save
       data = defaultData();
     }
+    const oldVersion = data.version || 1;
+    if (raw && oldVersion < VERSION) backup('_backup_v' + oldVersion, raw); // keep a copy of the pre-2.0 save
+    data = PL.U.mergeDefaults(data, defaultData());
+    for (const id of PL.CLASS_LIST) {
+      data.classes[id] = PL.U.mergeDefaults(data.classes[id] || {}, defaultProfile());
+      sanitizeSkills(id, data.classes[id]);
+    }
+    if (oldVersion < VERSION) { data.version = VERSION; persist(); }
     return data;
   }
 

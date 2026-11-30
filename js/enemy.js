@@ -24,16 +24,43 @@ PL.Hazards = (function () {
           player.takeDamage(final, { knockback: 60, knockUp: -90, fromRight: dx < 0 });
           PL.Particles.hitNumber(player.x, player.y - player.h - 6, final, false);
         }
-        PL.Particles.spawnBurst(h.x, player.y - 10, h.color, 5, 70);
+        if (h.style === 'icicle') { if (!h.burst) { h.burst = true; PL.Particles.spawnSpark(h.x, PL.World.groundY - 3, '#e6f4ff', 10, { minSpeed: 40, maxSpeed: 140, maxLifeTime: 0.4, size: 3, gravity: 500, upBias: 80 }); PL.Audio.sfx.block(); } }
+        else PL.Particles.spawnBurst(h.x, player.y - 10, h.color, 5, 70);
       }
       return h.elapsed < h.delay + h.duration || h.delay > 0;
     });
     list = list.filter(h => h.elapsed < h.totalLife);
   }
+  let icicleImg = null;
+  function icicle() {
+    if (icicleImg) return icicleImg;
+    const b = new PL.Pixel.Buf(7, 16);
+    b.grid(['.WWWWW.', 'WLLWWwW', '.LWWww.', '.LWWw..', '.LWWw..', '..LWw..', '..LWw..', '..Ww...', '..Ww...', '..Ww...', '...w...', '...w...', '...w...', '...w...', '...C...', '...C...'],
+      { W: '#d8ecff', L: '#ffffff', w: '#9cc4e8', C: '#7aa8d8' }, 0, 0);
+    b.outline(-0.6);
+    return (icicleImg = b.toCanvas());
+  }
+  // Falling icicle (bear's roar): a shadow grows on the ground while the icicle drops from above.
+  function renderIcicle(ctx, h, sx, gy) {
+    if (h.delay > 0) {
+      const k = 1 - h.delay / h.delay0;
+      const w = Math.round(4 + k * h.radius * 0.4);
+      ctx.globalAlpha = 0.25 + k * 0.35;
+      ctx.fillStyle = '#1e2a3a'; ctx.fillRect(sx - w, gy - 1, w * 2, 2); ctx.fillRect(sx - w + 2, gy - 2, w * 2 - 4, 1);
+      ctx.globalAlpha = 1;
+      const img = icicle(), y = Math.round(gy - 300 + k * k * 300 - img.height);
+      ctx.drawImage(img, sx - 3, y);
+    } else {
+      const fr = Math.min(3, Math.floor((h.elapsed - h.delay0) * 14));
+      ctx.fillStyle = '#cfe8ff';
+      for (let i = -2; i <= 2; i++) ctx.fillRect(sx + i * (3 + fr * 2), gy - 2 - (2 - Math.abs(i)) * (3 - fr), 2, 2);
+    }
+  }
   function render(ctx, camX) {
     const gy = PL.World.groundY;
     for (const h of list) {
       const sx = Math.round(h.x - camX);
+      if (h.style === 'icicle') { renderIcicle(ctx, h, sx, gy); continue; }
       if (h.delay > 0) {
         PL.Pixel.marker(ctx, sx, gy - 1, h.radius / 2, Math.floor(h.elapsed * 10) % 2 ? '#ff4a2a' : '#ffb03a', h.elapsed);
       } else {
@@ -50,7 +77,7 @@ PL.Hazards = (function () {
   }
   function clear() { list = []; }
   function spawnTelegraphed(x, radius, delay, dmg, duration, color, extra) {
-    spawn(Object.assign({ x, radius, delay, dmg, duration, color, totalLife: delay + duration + 0.1 }, extra || {}));
+    spawn(Object.assign({ x, radius, delay, delay0: delay, dmg, duration, color, totalLife: delay + duration + 0.1 }, extra || {}));
   }
   return { spawn, spawnTelegraphed, update, render, clear, all: () => list };
 })();
@@ -65,6 +92,9 @@ PL.ATTACK_PATTERNS = {
   summonAdds: { telegraph: 0.5, active: 0.1, recovery: 0.8, count: 2 },
   coneBreath: { telegraph: 0.5, active: 0.7, recovery: 0.6, range: 160, dmgMult: 0.3, ticks: 4, knockback: 50, knockUp: -60, warning: true },
   cloneSwap: { telegraph: 0.45, active: 0.1, recovery: 0.4, dmgMult: 1.15, knockback: 240, knockUp: -220 },
+  // Ancient white bear: roar shakes snow and icicles off the spruces; maul = two quick paw strikes.
+  roar: { telegraph: 0.75, active: 0.6, recovery: 0.7, count: 5, radius: 34, dmgMult: 1.1, warning: true },
+  maul: { telegraph: 0.5, active: 0.5, recovery: 0.6, range: 80, dmgMult: 0.75, hits: 2, knockback: 170, knockUp: -170 },
   beamJudgment: { telegraph: 1.15, active: 0.15, recovery: 0.9, range: 999, dmgMult: 2.5, knockback: 320, knockUp: -260, warning: true, ultimate: true }
 };
 
@@ -97,6 +127,15 @@ PL.Enemy = class Enemy extends PL.Entity {
     this.isBoss = false;
     this._enemiesList = [];
     this.summonTimer = PL.U.rand(3, 5);
+    PL.CharSprites.prewarm(def.id, this.warmStyles(), true);
+  }
+
+  // Attack poses worth composing ahead of time for this enemy type.
+  warmStyles() {
+    const w = (PL.SPRITE_SPECS[this.cfg.id] || {}).weapon;
+    if (this.cfg.phases) return ['swing', 'slam', 'thrust', 'raise', 'cast', 'punch', 'roar', 'maul'].map(style => ({ style, from: 3.1, to: 0.5 }));
+    if (this.cfg.behavior === 'ranged') return [{ style: w === 'bow' ? 'shoot' : 'cast' }];
+    return [{ style: (w === 'dagger' || !w) ? 'thrust' : 'swing', from: 3.1, to: 0.5 }];
   }
 
   takeDamage(amount, opts) {
@@ -310,7 +349,7 @@ PL.Enemy = class Enemy extends PL.Entity {
     if (PL.U.aabbOverlap(hb, player.rect())) {
       const isCrit = false;
       const final = PL.U.mitigate(dmg, player.def || 0);
-      player.takeDamage(final, { knockback: 180, knockUp: -200, fromRight: this.facing < 0 });
+      player.takeDamage(final, { knockback: 180, knockUp: -200, fromRight: this.facing < 0, source: this });
       PL.Particles.hitNumber(player.x, player.y - player.h - 6, final, isCrit);
       PL.Particles.spawnSlash(this.x + this.facing * 3, this.y - this.h * 0.62, this.facing, '#ff6b6b', Math.max(14, Math.round(this.h * 0.55)));
       if (this.cfg.special === 'frostSlow' && player.applySlow) {
@@ -330,7 +369,7 @@ PL.Enemy = class Enemy extends PL.Entity {
     const vx = (dx / dist) * speed;
     const opts = {
       x: this.x + this.facing * 18, y: this.y - this.h * 0.6, vx, vy: 0, gravity: 0,
-      w: 9, h: 5, color: this.cfg.projColor || '#ff6b6b', owner: 'enemy', damage: this.dmg, knockback: 90, facing: this.facing,
+      w: 9, h: 5, color: this.cfg.projColor || '#ff6b6b', owner: 'enemy', damage: this.dmg, knockback: 90, facing: this.facing, source: this,
       kind: PL.SPRITE_SPECS[this.cfg.id].weapon === 'bow' ? 'arrow' : 'orb'
     };
     if (this.cfg.special === 'frostSlow') opts.statusEffect = { type: 'slow', mult: 0.6, duration: 2.2 };
@@ -378,7 +417,7 @@ PL.Enemy = class Enemy extends PL.Entity {
     const glow = PL.SPRITE_SPECS[id].glow;
     if (glow) PL.Lighting.add(this.x, groundY - this.h * 0.5, glow.r, glow.i, true, glow.color);
 
-    if (this.isElite || this.isBoss) {
+    if ((this.isElite || this.isBoss) && PL.SPRITE_SPECS[id].kind !== 'bear') { // the bear is named on the boss bar only
       PL.Rig.drawNameTag(ctx, cx, groundY, this.h + 3, this.name, this.isBoss ? '#ff8a3b' : '#d04fff');
     }
     const windup = this.action && (this.action.phase === 'windup' || this.action.phase === 'telegraph');
@@ -457,8 +496,9 @@ PL.Boss = class Boss extends PL.Enemy {
       // Close-range attacks are only picked when the player is actually within their reach.
       const reach = (id) => {
         const P = PL.ATTACK_PATTERNS[id] || {};
-        if (id === 'meleeSwing' || id === 'coneBreath') return (P.range || 70) + 6;
-        if (id === 'aoeSlam' || id === 'cloneSwap') return (P.radius || 90) + 6;
+        const rb = this.cfg.reachBonus || 0;
+        if (id === 'meleeSwing' || id === 'coneBreath' || id === 'maul') return (P.range || 70) + rb + 6;
+        if (id === 'aoeSlam' || id === 'cloneSwap') return (P.radius || 90) + rb + 6;
         return Infinity;
       };
       const usable = this.currentPhase().attacks.filter(id => this.atkCooldowns[id] <= 0 && dist <= reach(id));
@@ -472,7 +512,7 @@ PL.Boss = class Boss extends PL.Enemy {
 
     if (!this.action) {
       // Close in to melee reach (the swing hitbox starts at the boss's centre and reaches ~70px).
-      if (dist > 52) this.vx = this.facing * this.spd * 0.6;
+      if (dist > 52 + (this.cfg.reachBonus || 0)) this.vx = this.facing * this.spd * 0.6;
       else this.vx = 0;
     }
     if (this.onGround && Math.abs(this.vx) > 5) this.walkPhase += dt * 7;
@@ -512,14 +552,14 @@ PL.Boss = class Boss extends PL.Enemy {
   }
 
   bossHitbox(radius) {
-    const w = radius, h = this.h + 20;
+    const w = radius + (radius < 900 ? (this.cfg.reachBonus || 0) : 0), h = this.h + 20;
     const x = this.facing > 0 ? this.x : this.x - w;
     return { x, y: this.y - h, w, h };
   }
 
   dealBossDamage(player, dmgMult, opts) {
     const final = PL.U.mitigate(this.dmg * dmgMult, player.def || 0);
-    player.takeDamage(final, opts);
+    player.takeDamage(final, Object.assign({ source: this }, opts));
     PL.Particles.hitNumber(player.x, player.y - player.h - 6, final, false);
   }
 
@@ -539,7 +579,7 @@ PL.Boss = class Boss extends PL.Enemy {
         if (a.hasHit) return;
         const hb = this.bossHitbox(p.range);
         if (this.hitTargets(hb, player, p, fromRight)) PL.Audio.sfx.hitHeavy();
-        PL.Particles.spawnSlash(this.x + this.facing * 4, this.y - this.h * 0.62, this.facing, '#ff8a3b', Math.round(this.h * 0.6));
+        PL.Particles.spawnSlash(this.x + this.facing * (4 + (this.cfg.reachBonus || 0)), this.y - this.h * 0.5, this.facing, this.cfg.fxColor || '#ff8a3b', Math.round(Math.min(40, this.h * 0.6)));
         a.hasHit = true;
         break;
       }
@@ -547,7 +587,8 @@ PL.Boss = class Boss extends PL.Enemy {
         if (a.hasHit) return;
         const hb = this.bossHitbox(p.radius || 90);
         this.hitTargets(hb, player, p, fromRight);
-        PL.Particles.spawnExplosion(this.x, this.y - 20, p.radius || 90, '#ff8a3b');
+        PL.Particles.spawnExplosion(this.x + this.facing * (this.cfg.reachBonus || 0) * 0.6, this.y - 20, p.radius || 90, this.cfg.fxColor || '#ff8a3b');
+        if (this.cfg.fxColor) PL.Particles.spawnSpark(this.x + this.facing * 40, this.y - 4, '#ffffff', 26, { minSpeed: 60, maxSpeed: 260, maxLifeTime: 0.8, size: 4, gravity: 300, upBias: 120 });
         PL.World.camera.shake(10, 0.25);
         PL.Audio.sfx.hitHeavy();
         a.hasHit = true;
@@ -578,7 +619,7 @@ PL.Boss = class Boss extends PL.Enemy {
             x: this.x + this.facing * 20, y: this.y - this.h * 0.6,
             vx: Math.cos(ang) * p.speed, vy: Math.sin(ang) * p.speed * 0.4, gravity: 160,
             w: 10, h: 10, color: this.cfg.projColor || '#ff6b6b', owner: 'enemy', kind: 'orb',
-            damage: this.dmg * p.dmgMult, knockback: p.knockback, facing: this.facing
+            damage: this.dmg * p.dmgMult, knockback: p.knockback, facing: this.facing, source: this
           });
         }
         PL.Audio.sfx.magic();
@@ -611,6 +652,29 @@ PL.Boss = class Boss extends PL.Enemy {
         }
         break;
       }
+      case 'maul': {
+        a.hitCount = a.hitCount || 0;
+        if (a.hitCount < (p.hits || 2) && a.t >= a.hitCount * (p.active / (p.hits || 2))) {
+          a.hitCount++;
+          const hb = this.bossHitbox(p.range);
+          if (this.hitTargets(hb, player, p, fromRight)) PL.Audio.sfx.hitHeavy(); else PL.Audio.sfx.swingHeavy();
+          PL.Particles.spawnSlash(this.x + this.facing * (10 + (this.cfg.reachBonus || 0)), this.y - this.h * (a.hitCount % 2 ? 0.55 : 0.35), this.facing, this.cfg.fxColor || '#ff8a3b', 34);
+        }
+        break;
+      }
+      case 'roar': {
+        if (a.hasHit) return;
+        a.hasHit = true;
+        PL.World.camera.shake(12, 0.9);
+        PL.Audio.sfx.bossRoar();
+        // Snow pours off the branches across the screen; icicles drop where the player stands.
+        for (let i = 0; i < 40; i++) PL.Particles.spawnSpark(PL.World.camera.x + Math.random() * PL.VIEW_W, PL.World.groundY - 200 - Math.random() * 90, '#ffffff', 1, { minSpeed: 5, maxSpeed: 30, maxLifeTime: 1.6, size: 3, gravity: 160 });
+        const group = { hit: false };
+        const xs = [player.x];
+        for (let i = 1; i < p.count; i++) xs.push(player.x + PL.U.rand(-170, 170));
+        xs.forEach((x, i) => PL.Hazards.spawnTelegraphed(PL.U.clamp(x, 20, PL.World.width - 20), p.radius, 0.75 + i * 0.12, this.dmg * p.dmgMult, 0.25, '#cfe8ff', { group, tickInterval: 99, style: 'icicle' }));
+        break;
+      }
       case 'beamJudgment': {
         if (a.hasHit) return;
         PL.World.camera.shake(20, 0.5);
@@ -630,7 +694,7 @@ PL.Boss = class Boss extends PL.Enemy {
     const STYLE = {
       meleeSwing: weapon ? 'swing' : 'punch', aoeSlam: 'slam', dashCharge: 'thrust', groundSpikes: 'raise',
       projectileBarrage: weapon === 'staff' ? 'cast' : 'raise', summonAdds: 'raise', coneBreath: 'breath', cloneSwap: 'swing',
-      beamJudgment: a.phase === 'telegraph' ? 'raise' : 'slam'
+      beamJudgment: a.phase === 'telegraph' ? 'raise' : 'slam', roar: 'roar', maul: 'maul'
     };
     const stage = a.phase === 'telegraph' ? 'windup' : a.phase === 'recovery' ? 'recover' : 'active';
     const dur = a.phase === 'telegraph' ? p.telegraph : a.phase === 'active' ? p.active : p.recovery;

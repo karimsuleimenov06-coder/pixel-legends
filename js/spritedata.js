@@ -184,6 +184,18 @@ window.PL = window.PL || {};
       pal: { M: '#b8c0cc', m: '#7a8290', W: '#eef2f6', d: '#3a404c', R: '#3a6ad0', r: '#24448a', S: '#e0b48a', s: '#b4845a', e: '#ffffff', E: '#20182a', B: '#4a3020', b: '#e0b040' },
       limbs: limbs('#a8b0bc', '#7c8490', '#7a8290', '#4a3020')
     },
+    spearman: {
+      head: HEAD_HELM, torso: TORSO_ARMOR, weapon: 'spear', frame: 76, legThick: 4, armThick: 3, hipSpread: 2,
+      back: { type: 'cape', color: '#8a1e1e', len: 7 },
+      pal: { M: '#c8903a', m: '#8a5a20', W: '#f0c870', d: '#4a3020', R: '#c02a2a', r: '#7a1a1a', S: '#e0b48a', s: '#b4845a', e: '#ffffff', E: '#20182a', B: '#4a3020', b: '#e0b040' },
+      limbs: limbs('#b88434', '#c49060', '#7a2a1e', '#4a3020')
+    },
+    monk: {
+      head: HEAD_BARE, headOver: [{ dx: 0, dy: 3, rows: ['.RRRRRRRRRRR', 'rR..........', 'r...........'] }], torso: TORSO_LEATHER, legThick: 3, armThick: 3,
+      pal: { H: '#d9a878', h: '#a87a50', Y: '#f0c89a', S: '#d9a878', s: '#a87a50', e: '#ffffff', E: '#20182a', R: '#c82a2a', r: '#7a1a1a',
+        A: '#e07a2a', a: '#a8501a', L: '#ff9a4a', B: '#8a3a12', b: '#2a1a10', G: '#2a1a10' },
+      limbs: limbs('#d9a878', '#ece4d4', '#a8501a', '#c08a5a')
+    },
     death_knight: {
       head: HEAD_HELM_CLOSED, headOver: [HORNS], torso: TORSO_PLATE, weapon: 'sword', legThick: 4, armThick: 3, hipSpread: 3,
       back: { type: 'cape', color: '#1a3a26', len: 6 },
@@ -348,6 +360,11 @@ window.PL = window.PL || {};
       weaponPal: { W: '#e0c8ff', M: '#a888d8', m: '#5a3a8a', G: '#c8a040' },
       pal: { M: '#8a8e9c', m: '#5a5e6a', W: '#c8ccd6', d: '#1a1420', E: '#c84aff', k: '#3a2a4a', R: '#4a2a6a', r: '#2a1440', B: '#3a2a1e', b: '#c8a040' },
       limbs: limbs('#8a8e9c', '#5a5e6a', '#6a6e7a', '#3a3e48')
+    },
+
+    ancient_bear: {
+      kind: 'bear', frame: 100, pixelScale: 2, hitW: 92, hitH: 74,
+      pal: { W: '#eef1f2', L: '#ffffff', S: '#c4ced6', D: '#93a2ae', K: '#4a4a52', N: '#26262e', E: '#16161c', C: '#b89a92', M: '#6a2232', T: '#f4ecd8', H: '#6e5034', h: '#9aa0a8' }
     },
 
     // ======== Duel rivals ========

@@ -11,19 +11,29 @@ const PLAYER_ATTACK_ANIM = {
     light: [{ style: 'thrust' }, { style: 'swing', from: 2.6, to: 0.6 }, { style: 'thrust' }, { style: 'swing', from: 3.3, to: 0.3 }],
     heavy: { style: 'thrust' }, q: { style: 'thrust' }, e: { style: 'swing', from: 3.6, to: -2.4 }
   },
-  mage: { light: [{ style: 'cast' }], heavy: { style: 'cast' }, q: { style: 'raise' }, e: { style: 'raise' } },
-  archer: { light: [{ style: 'shoot' }], heavy: { style: 'shoot' }, q: { style: 'shootUp' }, e: { style: 'shoot' } },
-  necromancer: { light: [{ style: 'cast' }], heavy: { style: 'cast' }, q: { style: 'raise' }, e: { style: 'slam' } },
-  cleric: { light: [{ style: 'cast' }], heavy: { style: 'cast' }, q: { style: 'raise' }, e: { style: 'slam' } },
+  mage: { light: [{ style: 'cast' }, { style: 'cast2' }, { style: 'cast' }], heavy: { style: 'castBig' }, q: { style: 'raise' }, e: { style: 'raise' } },
+  archer: { light: [{ style: 'shoot' }, { style: 'shoot' }, { style: 'shoot', crouch: true }], heavy: { style: 'shoot', crouch: true }, q: { style: 'shootUp' }, e: { style: 'shoot', crouch: true } },
+  necromancer: { light: [{ style: 'cast' }, { style: 'cast2' }, { style: 'cast' }], heavy: { style: 'castBig' }, q: { style: 'raise' }, e: { style: 'slam' } },
+  cleric: { light: [{ style: 'cast' }, { style: 'cast2' }, { style: 'cast' }], heavy: { style: 'castBig' }, q: { style: 'raise' }, e: { style: 'slam' } },
   guardian: {
     light: [{ style: 'swing', from: 3.0, to: 0.6 }, { style: 'thrust' }, { style: 'swing', from: 3.4, to: 0.3 }],
     heavy: { style: 'bash' }, q: { style: 'guard' }, e: { style: 'bash' }
+  },
+  spearman: {
+    light: [{ style: 'thrust' }, { style: 'thrust' }, { style: 'swing', from: 3.0, to: 0.7 }],
+    heavy: { style: 'thrust' }, q: { style: 'swing', from: 3.5, to: 1.3 }, e: { style: 'raise' }
+  },
+  monk: {
+    light: [{ style: 'punch' }, { style: 'jab' }, { style: 'punch' }, { style: 'jab' }, { style: 'kick' }],
+    heavy: { style: 'kick' }, q: { style: 'parry' }, e: { style: 'punch' }
   }
 };
 
 PL.Player = class Player extends PL.Entity {
   constructor(classId, profile) {
     super(160, 0, 20, 46);
+    const anim = PLAYER_ATTACK_ANIM[classId] || {};
+    PL.CharSprites.prewarm(classId, [].concat(anim.light || [], anim.heavy || [], anim.q || [], anim.e || [], [{ style: 'guard' }, { style: 'bash' }, { style: 'dive' }, { style: 'parry' }]).filter(Boolean), true);
     this.classId = classId;
     this.classDef = PL.CLASSES[classId];
     this.w = 16;
@@ -63,6 +73,9 @@ PL.Player = class Player extends PL.Entity {
     this.regenTimer = 0; this.regenRate = 0; this.regenAcc = 0; // Cleric's Healing Light heal-over-time
     this.guardTimer = 0; this.guardReduction = 0;                // Guardian's Shield Wall
     this.chargeTimer = 0; this.chargeHit = null;                // Guardian's Shield Charge
+    this.leap = null;                                           // Spearman's Sky Fall (leap + crash)
+    this.parryTimer = 0; this.parryDef = null;                  // Monk's Parry window
+    this.flurry = null;                                         // Monk's Hundred Fists
   }
 
   applySlow(mult, duration) {
@@ -111,12 +124,16 @@ PL.Player = class Player extends PL.Entity {
       if (this.dodgeTimer <= 0) this.state = 'idle';
     }
 
-    const locked = this.state === 'hurt' || this.state === 'dodge' || (this.action && this.action.locked);
+    const locked = this.state === 'hurt' || this.state === 'dodge' || (this.action && this.action.locked) || !!this.leap || !!this.flurry;
 
     const moveAxis = PL.Input.getMoveAxis();
+    // Ranged basic attacks let you keep moving (slower, facing stays on target) so shooters can kite.
+    const casting = locked && this.action && this.action.type === 'light' && this.action.def.projectile && this.state !== 'hurt' && this.state !== 'dodge';
     if (!locked) {
       this.vx = moveAxis * this.spd * this.slowMult;
       if (moveAxis !== 0) this.facing = moveAxis > 0 ? 1 : -1;
+    } else if (casting) {
+      this.vx = moveAxis * this.spd * this.slowMult * 0.55;
     } else if (this.state !== 'dodge') {
       this.vx = PL.U.approach(this.vx, 0, this.spd * 7 * dt);
     }
@@ -147,6 +164,9 @@ PL.Player = class Player extends PL.Entity {
     }
 
     if (this.chargeTimer > 0) this.updateCharge(dt);
+    if (this.leap) this.updateLeap(dt);
+    if (this.flurry) this.updateFlurry(dt);
+    if (this.parryTimer > 0) this.parryTimer = Math.max(0, this.parryTimer - dt);
     this.updateAction(dt);
     this.updateZones(dt);
     this.applyPhysics(dt, PL.World);
@@ -170,11 +190,86 @@ PL.Player = class Player extends PL.Entity {
       PL.Particles.hitNumber(e.x, e.y - e.h - 6, final, isCrit);
       PL.Particles.spawnBurst(e.x, e.y - e.h * 0.5, '#8ab0ff', 10, 160);
       this.stunEnemy(e, c.stun);
+      PL.Game.hitStop(0.06);
       PL.Audio.sfx.hitHeavy();
       PL.World.camera.shake(6, 0.15);
       this.registerCombo();
     }
     if (this.chargeTimer <= 0) { this.vx = this.facing * 120; this.chargeHit = null; }
+  }
+
+  // Sky Fall: leap high (invulnerable), steer a little, then plunge and crash down with an area blow.
+  updateLeap(dt) {
+    const L = this.leap;
+    const axis = PL.Input.getMoveAxis();
+    this.invulnTimer = Math.max(this.invulnTimer, 0.05);
+    if (L.phase === 'up') {
+      this.vx = (axis || this.facing * 0.6) * 170;
+      if (axis) this.facing = axis > 0 ? 1 : -1;
+      if (this.vy > -90) { L.phase = 'dive'; this.vy = 1150; PL.Audio.sfx.swingHeavy(); }
+    } else {
+      this.vx = axis * 60;
+      if (Math.random() < 0.7) PL.Particles.spawnSpark(this.x, this.y - this.h * 0.3, '#ffe9b0', 1, { maxLifeTime: 0.2, minSpeed: 10, maxSpeed: 30, gravity: -200 });
+      if (this.onGround) {
+        const hb = this.zoneHitbox(this.x, L.radius);
+        this.hitAllIn(hb, L.mult, null, { knockback: 260, knockUp: -320, fromRight: this.facing < 0, stun: L.stun });
+        PL.Particles.spawnExplosion(this.x, this.y - 6, L.radius * 0.6, '#ffd060');
+        for (const d of [-1, 1]) PL.Particles.spawnDust(this.x + d * 10, this.y, d);
+        PL.World.camera.shake(12, 0.3);
+        PL.Game.hitStop(0.09);
+        PL.Audio.sfx.hitHeavy();
+        this.leap = null; this.vx = 0;
+      }
+    }
+  }
+
+  // Hundred Fists: rooted in place, a hit every 0.1s, then a big finishing blow.
+  updateFlurry(dt) {
+    const F = this.flurry;
+    this.vx = 0;
+    F.t += dt;
+    while (F.t >= 0.1 && F.tick < F.ticks) {
+      F.t -= 0.1; F.tick++;
+      const dealt = this.hitAllIn(this.meleeHitbox(42), F.mult, null, { knockback: 20, knockUp: -30, fromRight: this.facing < 0 });
+      if (dealt) { this.registerCombo(); PL.Audio.sfx.hit(); }
+      PL.Particles.spawnSlash(this.x + this.facing * 10, this.y - this.h * (0.45 + Math.random() * 0.25), this.facing, '#ffd8a0', 12);
+    }
+    if (F.tick >= F.ticks) {
+      const dealt = this.hitAllIn(this.meleeHitbox(48), F.final, null, { knockback: 340, knockUp: -260, fromRight: this.facing < 0 });
+      if (dealt) this.registerCombo();
+      PL.Particles.spawnExplosion(this.x + this.facing * 26, this.y - this.h * 0.55, 34, '#ffb04a');
+      PL.World.camera.shake(9, 0.25);
+      PL.Game.hitStop(0.09);
+      PL.Audio.sfx.hitHeavy();
+      this.flurry = null;
+    }
+  }
+
+  // Parry: a blow that lands inside the window is cancelled and thrown back at the attacker.
+  parrySuccess(amount, opts) {
+    const def = this.parryDef || {};
+    this.parryTimer = 0;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.4);
+    let target = opts && opts.source && opts.source.alive && Math.abs(opts.source.x - this.x) < 260 ? opts.source : null;
+    if (!target) {
+      let best = 130;
+      for (const e of this._enemies) { if (!e.alive) continue; const d = Math.abs(e.x - this.x); if (d < best) { best = d; target = e; } }
+    }
+    if (target) {
+      const dmg = amount * (def.reflect || 1.5) * (this.computed.parryPower || 1);
+      target.takeDamage(dmg, { knockback: 220, knockUp: -200, fromRight: target.x < this.x });
+      this.totalDamageDealt += dmg;
+      PL.Particles.hitNumber(target.x, target.y - target.h - 6, dmg, true);
+      this.stunEnemy(target, def.stun || 1.2);
+      this.facing = target.x > this.x ? 1 : -1;
+    }
+    PL.Particles.spawnBurst(this.x + this.facing * 10, this.y - this.h * 0.6, '#fff4c0', 16, 180);
+    PL.Particles.spawnFloatText(this.x, this.y - this.h - 14, 'ПАРИРОВАНО!', '#ffd860', true);
+    PL.World.camera.shake(6, 0.15);
+    PL.Game.hitStop(0.1);
+    PL.Audio.sfx.block();
+    this.cooldowns.q = Math.min(this.cooldowns.q, 1.0); // a clean parry is rewarded with a fast reset
+    this.registerCombo();
   }
 
   stunEnemy(e, dur) {
@@ -222,7 +317,7 @@ PL.Player = class Player extends PL.Entity {
       const def = this.classDef.heavy;
       this.action = { type: 'heavy', startup: def.startup, active: def.active, recovery: def.recovery, t: 0, phase: 'startup', locked: true, hasHit: false, def };
       this.comboIndex = 0;
-      this.heavyCdMax = def.startup + def.active + def.recovery + (def.cooldown || 1.2);
+      this.heavyCdMax = def.startup + def.active + def.recovery + (def.cooldown || 1.0);
       this.heavyCd = this.heavyCdMax;
       if (def.dashStrike) { this.lungeTimer = def.startup; PL.Audio.sfx.dash(); }
     }
@@ -317,6 +412,7 @@ PL.Player = class Player extends PL.Entity {
         total += final;
       }
     }
+    if (total > 0 && (slot === 'light' || slot === 'heavy')) PL.Game.hitStop(slot === 'heavy' ? 0.07 : 0.035);
     return total;
   }
 
@@ -388,6 +484,8 @@ PL.Player = class Player extends PL.Entity {
       case 'raiseKnight': return { x: this.x + this.facing * 30, y: this.y, radius };
       case 'sanctuary': return { x: this.x + this.facing * 30, y: this.y, radius };
       case 'shieldCharge': return { x: this.x + this.facing * 60, y: this.y, radius: 40 };
+      case 'skyFall': return { x: this.x, y: this.y, radius };
+      case 'spearThrow': return { x: this.x + this.facing * 40, y: this.y, radius: 20 };
       default: return { x: this.x, y: this.y, radius };
     }
   }
@@ -444,7 +542,7 @@ PL.Player = class Player extends PL.Entity {
       case 'arcaneNova': {
         const hb = this.zoneHitbox(preview.x, preview.radius);
         this.hitAllIn(hb, dmgMultFinal, null, { knockback: 280, knockUp: -220, fromRight });
-        this.invulnTimer = Math.max(this.invulnTimer, 0.4);
+        this.invulnTimer = Math.max(this.invulnTimer, def.invuln || 0.4);
         PL.Particles.spawnExplosion(preview.x, this.y, preview.radius, '#8ddcff');
         PL.World.camera.shake(6, 0.2); PL.Audio.sfx.magic();
         break;
@@ -486,6 +584,35 @@ PL.Player = class Player extends PL.Entity {
         PL.Particles.spawnExplosion(preview.x, this.y - 4, 40, '#6aff8a');
         PL.World.camera.shake(6, 0.25);
         PL.Audio.sfx.bossRoar();
+        break;
+      }
+      case 'spearThrow': {
+        const { dmg, isCrit } = this.computeDamage(dmgMultFinal, null);
+        PL.Projectiles.spawn({
+          x: this.x + this.facing * 18, y: this.y - this.h * 0.62, vx: this.facing * 560, vy: -25, gravity: 50,
+          w: 22, h: 6, color: '#c8d0dc', owner: 'player', pierce: true, kind: 'spear', damage: dmg, isCrit,
+          knockback: 220, facing: this.facing, maxLife: (def.range || 420) / 560
+        });
+        PL.Audio.sfx.dash();
+        break;
+      }
+      case 'skyFall': {
+        this.leap = { phase: 'up', mult: dmgMultFinal, radius: preview.radius, stun: def.stun };
+        this.vy = -780; this.onGround = false;
+        this.invulnTimer = Math.max(this.invulnTimer, 0.3);
+        PL.Particles.spawnDust(this.x, this.y, -this.facing); PL.Particles.spawnDust(this.x, this.y, this.facing);
+        PL.Audio.sfx.dash();
+        break;
+      }
+      case 'parry': {
+        this.parryTimer = def.window || 0.45;
+        this.parryDef = def;
+        PL.Particles.spawnSpark(this.x + this.facing * 8, this.y - this.h * 0.6, '#fff4c0', 4, { maxLifeTime: 0.2 });
+        break;
+      }
+      case 'hundredFists': {
+        this.flurry = { t: 0, tick: 0, ticks: def.ticks || 16, mult: dmgMultFinal, final: (def.finalMult || 1.5) * mods.dmgMult };
+        PL.Audio.sfx.swingHeavy();
         break;
       }
       case 'healingLight': {
@@ -533,19 +660,21 @@ PL.Player = class Player extends PL.Entity {
   }
 
   takeDamage(amount, opts) {
+    if (this.parryTimer > 0 && this.alive && !this.isInvuln()) { this.parrySuccess(amount, opts); return false; }
     const guarding = this.guardTimer > 0 && this.alive && !this.isInvuln();
+    const steadfast = guarding || (!!this.flurry && this.alive && !this.isInvuln()); // no flinch, no knockback
     if (guarding) {
       amount *= 1 - this.guardReduction;
-      opts = Object.assign({}, opts, { knockback: 0 });
       PL.Particles.spawnSpark(this.x + this.facing * 10, this.y - this.h * 0.55, '#c8dcff', 6, { maxLifeTime: 0.25 });
       PL.Audio.sfx.block();
     }
+    if (steadfast) opts = Object.assign({}, opts, { knockback: 0 });
     const applied = super.takeDamage(amount, opts);
-    if (applied && guarding && this.alive) {
-      // Shield Wall: no flinch, keep attacking.
+    if (applied && steadfast && this.alive) {
+      // Shield Wall / Hundred Fists: the hit lands but doesn't interrupt.
       this.totalDamageTaken += amount;
       this.invulnTimer = Math.max(this.invulnTimer, 0.35);
-      PL.Particles.spawnFloatText(this.x, this.y - this.h - 6, 'БЛОК', '#8ab0ff');
+      if (guarding) PL.Particles.spawnFloatText(this.x, this.y - this.h - 6, 'БЛОК', '#8ab0ff');
       return applied;
     }
     if (applied) {
@@ -553,6 +682,8 @@ PL.Player = class Player extends PL.Entity {
       if (this.alive) {
         this.state = 'hurt'; this.hurtTimer = 0.26; this.action = null; this.queuedAction = null; this.comboIndex = 0; this.lungeTimer = 0;
         this.invulnTimer = Math.max(this.invulnTimer, 0.5); // brief mercy invulnerability (blinks) so bursts can't chain-hit
+        PL.Game.hitStop(0.06);
+        PL.World.camera.shake(3, 0.12);
         PL.Audio.sfx.hurt();
         PL.Particles.spawnSpark(this.x, this.y - this.h * 0.6, '#ff5050', 8, { maxLifeTime: 0.3 });
       } else {
@@ -572,6 +703,9 @@ PL.Player = class Player extends PL.Entity {
     st.move = !this.onGround ? (this.vy < 0 ? 'jump' : 'fall') : this.state === 'dodge' ? 'crouch' : Math.abs(this.vx) > 5 ? 'run' : 'idle';
     const a = this.action;
     if (!a && this.guardTimer > 0) st.attack = { style: 'guard', stage: 'active', u: 1 };
+    if (!a && this.parryTimer > 0) st.attack = { style: 'parry', stage: 'active', u: 1 };
+    if (this.leap) st.attack = this.leap.phase === 'up' ? { style: 'raise', stage: 'active', u: 1 } : { style: 'dive', stage: 'active', u: 1 };
+    if (this.flurry) st.attack = { style: Math.floor(this.flurry.t * 20 + this.flurry.tick) % 2 ? 'punch' : 'jab', stage: 'active', u: 1 };
     if (!a && this.chargeTimer > 0) st.attack = { style: 'bash', stage: 'active', u: 0.5 };
     if (a) {
       const styles = PLAYER_ATTACK_ANIM[this.classId];

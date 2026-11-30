@@ -48,7 +48,7 @@ PL.Projectiles = (function () {
       } else if (p.owner === 'enemy') {
         if (player.alive && !player.isInvuln() && PL.U.aabbOverlap(pr, player.rect())) {
           const final = PL.U.mitigate(p.damage, player.def || 0);
-          player.takeDamage(final, { knockback: p.knockback, knockUp: -160, fromRight: p.vx < 0 });
+          player.takeDamage(final, { knockback: p.knockback, knockUp: -160, fromRight: p.vx < 0, source: p.source });
           PL.Particles.hitNumber(player.x, player.y - player.h - 6, final, false);
           PL.Particles.spawnBurst(p.x, p.y, p.color, 6, 90);
           if (p.statusEffect && p.statusEffect.type === 'slow' && player.applySlow) {
@@ -73,7 +73,10 @@ PL.Projectiles = (function () {
   function render(ctx, camX) {
     for (const p of list) {
       const sx = Math.round(p.x - camX), sy = Math.round(p.y);
-      if (p.kind === 'arrow') {
+      if (p.kind === 'spear') {
+        const spr = spearSprite(Math.atan2(p.vy, p.vx));
+        ctx.drawImage(spr.img, sx - spr.c, sy - spr.c);
+      } else if (p.kind === 'arrow') {
         const spr = arrowSprite(p.color, Math.atan2(p.vy, p.vx));
         ctx.drawImage(spr.img, sx - spr.c, sy - spr.c);
       } else {
@@ -99,6 +102,18 @@ PL.Projectiles = (function () {
     const b = new PL.Pixel.Buf(13, 3);
     b.grid(['F.........W..', 'FFIIIIIIIIWWW', 'F.........W..'], { F: fletch, I: '#a8723e', W: '#e6eaf0' }, 0, 0);
     const r = PL.Pixel.rotate(b, idx * Math.PI * 2 / steps, 6, 1);
+    r.buf.outline(-0.75);
+    return (sprCache[key] = { img: r.buf.toCanvas(), c: r.cx });
+  }
+  // Thrown spear: long shaft, steel head, red tassel.
+  function spearSprite(angle) {
+    const steps = 32;
+    const idx = ((Math.round(angle / (Math.PI * 2 / steps)) % steps) + steps) % steps;
+    const key = 's|' + idx;
+    if (sprCache[key]) return sprCache[key];
+    const b = new PL.Pixel.Buf(24, 3);
+    b.grid(['.................RR..W..', 'hHhHhHhHhHhHhHhHhRrMMMWW', '.................RR..W..'], { h: '#6a4424', H: '#9a6a38', R: '#d03030', r: '#8a1a1a', M: '#c8d0dc', W: '#f4f6fa' }, 0, 0);
+    const r = PL.Pixel.rotate(b, idx * Math.PI * 2 / steps, 12, 1);
     r.buf.outline(-0.75);
     return (sprCache[key] = { img: r.buf.toCanvas(), c: r.cx });
   }

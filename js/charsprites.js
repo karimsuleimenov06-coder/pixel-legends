@@ -18,7 +18,17 @@ PL.CharSprites = (function () {
     run3: { b: [[1, 5], [0, 11]], f: [[2, 4], [0, 8]] },
     jump: { b: [[0, 5], [-2, 10]], f: [[3, 3], [2, 8]] },
     fall: { b: [[-1, 5], [-2, 10]], f: [[2, 5], [1, 10]] },
-    crouch: { b: [[-2, 3], [-3, 8]], f: [[3, 2], [1, 8]] }
+    crouch: { b: [[-2, 3], [-3, 8]], f: [[3, 2], [1, 8]] },
+    // breathing: knees soften so the whole upper body sinks one pixel
+    standB: { b: [[1, 5], [0, 10]], f: [[1, 5], [0, 10]] },
+    kick: { b: [[-1, 6], [-2, 11]], f: [[5, 2], [10, 1]] },
+    // 6-frame run cycle: contact, down, passing, contact (other leg), down, passing
+    r0: { b: [[-1, 6], [-4, 9]], f: [[3, 4], [4, 10]] },
+    r1: { b: [[-2, 5], [-4, 7]], f: [[2, 5], [1, 11]] },
+    r2: { b: [[2, 4], [1, 8]], f: [[0, 6], [-1, 11]] },
+    r3: { b: [[3, 4], [4, 10]], f: [[-1, 6], [-4, 9]] },
+    r4: { b: [[2, 5], [1, 11]], f: [[-2, 5], [-4, 7]] },
+    r5: { b: [[0, 6], [-1, 11]], f: [[2, 4], [1, 8]] }
   };
 
   // Weapons are authored pointing UP with the pivot at the grip.
@@ -44,6 +54,12 @@ PL.CharSprites = (function () {
       rows: ['.gBg.', 'gBWBg', 'gBBBg', '.gBg.', '..h..', '..H..', '..h..', '..H..', '..h..', '..H..', '..h..',
         '..H..', '..h..', '..H..', '..h..', '..H..', '..h..', '..H..', '..h..', '..g..'],
       px: 2, py: 14
+    },
+    spear: {
+      pal: { W: '#f4f6fa', M: '#c8d0dc', m: '#7c8796', R: '#d03030', r: '#8a1a1a', H: '#9a6a38', h: '#6a4424', g: '#4e535c' },
+      rows: ['..W..', '.WMm.', '.WMm.', 'WWMmm', '.WMm.', '..m..', '.RRR.', '.RrR.', '..R..', '..h..', '..H..', '..h..', '..H..',
+        '..h..', '..H..', '..h..', '..H..', '..h..', '..H..', '..h..', '..H..', '..h..', '..H..', '..h..', '..H..', '..g..'],
+      px: 2, py: 19
     },
     skullStaff: {
       pal: { T: '#ece6d4', t: '#a89e88', E: '#6aff8a', d: '#1a1420', H: '#4a3a4a', h: '#2e2232', g: '#8a7aa0' },
@@ -80,11 +96,16 @@ PL.CharSprites = (function () {
   // Resting pose (arm + weapon angle) per weapon; 0 = arm down, PI/2 = forward, PI = up.
   const REST = {
     greatsword: { front: 0.45, weapon: 2.4 }, sword: { front: 0.45, weapon: 2.3 }, axe: { front: 0.45, weapon: 2.2 },
-    greataxe: { front: 0.45, weapon: 2.3 }, dagger: { front: 0.5, weapon: 1.3 }, staff: { front: 0.5, weapon: 3.1 }, skullStaff: { front: 0.5, weapon: 3.1 },
+    greataxe: { front: 0.45, weapon: 2.3 }, dagger: { front: 0.5, weapon: 1.3 }, staff: { front: 0.5, weapon: 3.1 }, skullStaff: { front: 0.5, weapon: 3.1 }, spear: { front: 0.55, weapon: 2.05 },
     bow: { front: 0.55, weapon: 1.0 }, none: { front: 0.3, weapon: null }
   };
 
-  const frames = {}, weapons = {}, meta = {};
+  // Composed frames live in an LRU cache (Map keeps insertion order; touching a frame re-inserts it).
+  const frames = new Map(), weapons = {}, meta = {};
+  const FRAME_CAP = 1400;
+  let budget = 99;                 // new compositions allowed this rendered frame (reset by beginFrame)
+  const lastByGroup = {};          // id|legs -> last frame key built, used as a stand-in while over budget
+  const warmQueue = [], warmed = new Set();
   function spec(id) { const s = PL.SPRITE_SPECS[id]; if (s && !s.id) s.id = id; return s; }
   function qi(a) { const s = Math.PI * 2 / STEPS; let i = Math.round(a / s) % STEPS; if (i < 0) i += STEPS; return i; }
   function qa(i) { return i * Math.PI * 2 / STEPS; }
@@ -148,15 +169,16 @@ PL.CharSprites = (function () {
     const tw = s.torso[0].length;
     const torsoTop = hipY - (s.torsoAbove || s.torso.length);
     const hw = s.head[0].length, hh = s.head.length;
-    const headX = AX - (hw >> 1) + (s.headDx || 0), headTop = torsoTop - hh + 1 + (s.headDy || 0);
+    const BX = AX + (p.lean || 0); // upper body leans forward/back over the hips
+    const headX = BX - (hw >> 1) + (s.headDx || 0), headTop = torsoTop - hh + 1 + (s.headDy || 0);
     const shY = torsoTop + 2;
-    const frontSh = AX + (tw >> 1) - 3, backSh = AX - (tw >> 1) + 2;
+    const frontSh = BX + (tw >> 1) - 3, backSh = BX - (tw >> 1) + 2;
     const L = s.limbs, armT = s.armThick || 3, armLen = s.armLen || 7, hs = s.hipSpread || 2;
     const out = mk(F, F);
 
     if (s.back) {
       const b = mk(F, F);
-      drawBack(b, s.back, { AX, torsoTop, hipY, shY, backSh }, p.extra);
+      drawBack(b, s.back, { AX: BX, torsoTop, hipY, shY, backSh }, p.extra);
       b.volume(0.18, 0.2).outline();
       out.stamp(b, 0, 0);
     }
@@ -174,7 +196,7 @@ PL.CharSprites = (function () {
     const body = mk(F, F);
     drawLeg(body, AX - hs, hipY, legs.b, ls, s.legThick || 4, sh(L.pants, -0.28), sh(L.boot, -0.25));
     drawLeg(body, AX + hs, hipY, legs.f, ls, s.legThick || 4, L.pants, L.boot);
-    body.grid(s.torso, s.pal, AX - (tw >> 1), torsoTop);
+    body.grid(s.torso, s.pal, BX - (tw >> 1), torsoTop);
     body.grid(s.head, s.pal, headX, headTop);
     for (const o of s.headOver || []) body.grid(o.rows, s.pal, headX + o.dx, headTop + o.dy);
     body.volume(0.22, 0.2).outline();
@@ -348,32 +370,168 @@ PL.CharSprites = (function () {
     return b;
   }
 
+  // ---------------- Ancient white bear (boss) ----------------
+  // Authored at 1x facing right, displayed at 2x. Frames: stand, standB, walk0-3, swipeUp, swipe, rear, slam,
+  // crouch, charge0/1, roarPre, roar. Old broken spears stick out of its back: it has outlived many hunters.
+  function composeBear(s, p) {
+    const { F, AX, FOOT } = dims(s);
+    const P = s.pal, b = mk(F, F);
+    const fr = p.frame || 'stand';
+    const fur = (x, y, cx, cy, rx, ry) => { // light from upper-left
+      const nx = (x - cx) / rx, ny = (y - cy) / ry;
+      if (ny < -0.55 && nx < 0.3) return P.L;
+      if (ny > 0.45) return P.S;
+      if (nx > 0.75 && ny > 0) return P.S;
+      return P.W;
+    };
+    const ell = (cx, cy, rx, ry, colorFn) => {
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const nx = (x - cx) / rx, ny = (y - cy) / ry;
+        if (nx * nx + ny * ny <= 1) b.put(x, y, colorFn ? colorFn(x, y, cx, cy, rx, ry) : P.W);
+      }
+    };
+    const leg = (hx, hy, kx, ky, fx, fy, back) => {
+      const c1 = back ? P.S : P.W, c2 = back ? P.D : P.S;
+      b.line(hx, hy, kx, ky, c1, 7);
+      b.line(kx, ky, fx, fy - 2, c2, 6);
+      b.rect(fx - 3, fy - 3, 8, 3, back ? P.D : P.S);              // paw
+      for (let k = 0; k < 3; k++) b.put(fx + 2 + k, fy - 1, P.K);   // claws
+    };
+    const head = (hx, hy, open, raised) => {
+      ell(hx, hy, 9, 7, (x, y, cx, cy, rx, ry) => fur(x, y, cx, cy, rx, ry));
+      ell(hx - 5, hy - 7, 3, 3, () => P.W); b.put(hx - 5, hy - 7, P.S);         // ear
+      const sy = hy + (raised ? -3 : 1);
+      b.rect(hx + 5, sy - 3, 9, 6, P.W); b.rect(hx + 5, sy + 2, 9, 1, P.S);       // snout
+      b.rect(hx + 13, sy - 3, 2, 3, P.N);                                         // nose
+      b.put(hx + 2, hy - 2, P.E); b.put(hx + 3, hy - 2, P.E); b.put(hx + 2, hy - 3, '#ffffff');
+      b.put(hx - 1, hy - 4, P.C); b.put(hx, hy - 3, P.C); b.put(hx + 1, hy - 2, P.C); // old scar over the eye
+      if (open) {
+        b.polygon([[hx + 4, sy + 3], [hx + 15, sy + 3], [hx + 13, sy + 9], [hx + 5, sy + 7]], P.M);
+        for (let x = hx + 6; x <= hx + 13; x += 2) { b.put(x, sy + 3, P.T); b.put(x - 1, sy + 7, P.T); }
+        b.rect(hx + 5, sy + 8, 8, 2, P.S);                                          // lower jaw
+      }
+    };
+    const spears = (pts) => { for (const [x0, y0, x1, y1] of pts) { b.line(x0, y0, x1, y1, P.H, 1); b.put(x1, y1, P.h); b.put(x1 + 1, y1, P.h); } };
+
+    if (fr === 'rear' || fr === 'roarPre' || fr === 'roar') {
+      // up on the hind legs (rear = before a slam, roar = mouth wide open)
+      const cx = AX - 4, cy = FOOT - 30;
+      leg(cx - 6, FOOT - 14, cx - 8, FOOT - 7, cx - 6, FOOT, true);
+      leg(cx + 2, FOOT - 14, cx + 3, FOOT - 7, cx + 5, FOOT, false);
+      ell(cx, cy, 13, 22, fur);
+      ell(cx + 3, cy - 18, 11, 9, fur);
+      spears([[cx - 9, cy - 6, cx - 18, cy - 14], [cx - 7, cy + 2, cx - 17, cy - 1]]);
+      const up = fr === 'rear' ? 0 : 1;
+      b.line(cx + 6, cy - 12, cx + 15, cy - 26 + up * 6, P.W, 6); b.rect(cx + 13, cy - 29 + up * 6, 6, 4, P.S);
+      for (let k = 0; k < 3; k++) b.put(cx + 17 + k, cy - 30 + up * 6 + k, P.K);
+      b.line(cx + 2, cy - 10, cx + 9, cy - 22 + up * 8, P.S, 6);
+      head(cx + 8, cy - 30, fr === 'roar', fr !== 'rear');
+    } else {
+      let bodyY = FOOT - 22, lean = 0, frontLift = null, open = false, headDy = 0;
+      let legs = [[-18, 0], [-12, 0], [10, 0], [16, 0]]; // foot x offsets per leg (back far, back near, front far, front near)
+      if (fr === 'standB') bodyY += 1;
+      if (fr.startsWith('walk')) {
+        const k = +fr.slice(4), sw = [[4, -4, -4, 4], [2, -2, -2, 2], [-4, 4, 4, -4], [-2, 2, 2, -2]][k];
+        legs = legs.map((l, i) => [l[0] + sw[i], 0]);
+        bodyY += (k % 2) ? 1 : 0;
+      }
+      if (fr === 'crouch') { bodyY += 4; headDy = 4; }
+      if (fr === 'charge0' || fr === 'charge1') {
+        bodyY += 2; headDy = 5;
+        legs = fr === 'charge0' ? [[-26, 0], [-22, 0], [22, 0], [26, 0]] : [[-10, 0], [-6, 0], [4, 0], [8, 0]];
+      }
+      if (fr === 'slam') { bodyY += 5; headDy = 5; legs = [[-18, 0], [-12, 0], [22, 0], [28, 0]]; open = true; }
+      if (fr === 'swipeUp') { frontLift = 'up'; lean = -2; }
+      if (fr === 'swipe') { frontLift = 'out'; lean = 2; open = true; }
+      const cx = AX - 2 + lean;
+      // far legs first (darker), then body, then near legs
+      leg(cx - 16, bodyY + 6, cx - 18 + legs[0][0] / 2, FOOT - 7, AX + legs[0][0] - 2, FOOT, true);
+      if (frontLift !== 'out') leg(cx + 12, bodyY + 6, cx + 12 + legs[2][0] / 3, FOOT - 7, AX + legs[2][0], FOOT, true);
+      ell(cx, bodyY, 24, 12, fur);
+      ell(cx + 10, bodyY - 7, 11, 8, fur);                     // shoulder hump
+      ell(cx - 18, bodyY + 1, 7, 9, fur);                     // haunch
+      spears([[cx - 4, bodyY - 9, cx - 12, bodyY - 20], [cx + 4, bodyY - 12, cx + 1, bodyY - 24], [cx - 12, bodyY - 6, cx - 22, bodyY - 13]]);
+      for (const [x, y] of [[cx - 6, bodyY - 2], [cx - 5, bodyY - 1], [cx - 4, bodyY], [cx + 2, bodyY + 3], [cx + 3, bodyY + 4]]) b.put(x, y, P.C); // scars
+      leg(cx - 12, bodyY + 7, cx - 12 + legs[1][0] / 2, FOOT - 7, AX + legs[1][0] - 2, FOOT, false);
+      if (frontLift === 'up') {
+        // raised paw is drawn after the head (below) so it reads in front of the face
+      } else if (frontLift === 'out') {
+        b.line(cx + 16, bodyY + 2, cx + 32, bodyY + 10, P.W, 7); b.rect(cx + 30, bodyY + 8, 7, 4, P.S);
+        for (let k = 0; k < 3; k++) b.put(cx + 36, bodyY + 9 + k, P.K);
+        leg(cx + 12, bodyY + 6, cx + 12, FOOT - 7, AX + 10, FOOT, true);
+      } else {
+        leg(cx + 16, bodyY + 6, cx + 16 + legs[3][0] / 3, FOOT - 7, AX + legs[3][0], FOOT, false);
+      }
+      head(cx + 30, bodyY - 6 + headDy, open, false);
+      if (frontLift === 'up') {
+        b.line(cx + 16, bodyY + 2, cx + 30, bodyY - 20, P.W, 7);
+        b.line(cx + 17, bodyY + 4, cx + 30, bodyY - 16, P.S, 2);
+        b.rect(cx + 27, bodyY - 25, 8, 5, P.S);
+        for (let k = 0; k < 3; k++) { b.put(cx + 34 + k, bodyY - 25 + k * 2, P.K); b.put(cx + 35 + k, bodyY - 25 + k * 2, P.K); }
+      }
+    }
+    b.volume(0.12, 0.15).outline(-0.78);
+    return b;
+  }
+
   function normalize(s, pose) {
     if (s.kind === 'bat' || s.kind === 'eye') return { key: 'x|' + pose.frame, p: pose };
+    if (s.kind === 'bear') return { key: 'br|' + pose.frame, p: pose };
     if (s.kind === 'blob') return { key: 'b|' + pose.frame, p: pose };
     if (s.kind === 'quad') return { key: 'q|' + pose.frame + '|' + (pose.mouth ? 1 : 0), p: pose };
     if (s.kind === 'dragon') return { key: 'd|' + pose.legs + '|' + (pose.wing ? 1 : 0) + '|' + (pose.mouth ? 1 : 0), p: pose };
     const p = {
       legs: pose.legs || 'stand', fi: qi(pose.front || 0), bi: qi(pose.back || 0),
       wi: pose.weapon == null ? null : qi(pose.weapon), bwi: pose.backWeapon == null ? null : qi(pose.backWeapon),
-      backLen: pose.backLen || 0, extra: pose.extra ? 1 : 0, weaponName: pose.weaponName || ''
+      backLen: pose.backLen || 0, extra: pose.extra ? 1 : 0, weaponName: pose.weaponName || '', lean: pose.lean || 0
     };
-    return { key: [p.legs, p.fi, p.bi, p.wi, p.bwi, p.backLen, p.extra, p.weaponName].join('|'), p };
+    return { key: [p.legs, p.fi, p.bi, p.wi, p.bwi, p.backLen, p.extra, p.weaponName, p.lean].join('|'), p };
   }
 
-  function frame(id, pose) {
+  // allowStandIn: while this frame's composition budget is spent, return a recent frame of the same sprite
+  // (same leg pose) instead of composing a new one — avoids the burst of work at the start of big fights.
+  function frame(id, pose, allowStandIn) {
     const s = spec(id);
     const n = normalize(s, pose);
     const key = id + '|' + n.key;
-    let f = frames[key];
-    if (!f) {
-      let buf = s.kind === 'blob' ? composeBlob(s, n.p) : s.kind === 'quad' ? composeQuad(s, n.p)
-        : s.kind === 'dragon' ? composeDragon(s, n.p) : s.kind === 'bat' ? composeBat(s, n.p)
-          : s.kind === 'eye' ? composeEye(s, n.p) : composeHumanoid(s, n.p);
-      if ((s.pixelScale || 1) > 1) buf = buf.upscale(s.pixelScale);
-      f = frames[key] = { buf, right: buf.toCanvas(), left: null, fx: {} };
+    const group = id + '|' + (n.p.legs || '');
+    let f = frames.get(key);
+    if (f) { frames.delete(key); frames.set(key, f); lastByGroup[group] = key; return f; }
+    if (allowStandIn && budget <= 0) {
+      const stand = frames.get(lastByGroup[group]) || frames.get(lastByGroup[id + '|*']);
+      if (stand) return stand;
     }
+    budget--;
+    let buf = s.kind === 'blob' ? composeBlob(s, n.p) : s.kind === 'quad' ? composeQuad(s, n.p)
+      : s.kind === 'dragon' ? composeDragon(s, n.p) : s.kind === 'bat' ? composeBat(s, n.p)
+        : s.kind === 'eye' ? composeEye(s, n.p) : s.kind === 'bear' ? composeBear(s, n.p) : composeHumanoid(s, n.p);
+    if ((s.pixelScale || 1) > 1) buf = buf.upscale(s.pixelScale);
+    f = { buf, right: buf.toCanvas(), fx: {} };
+    frames.set(key, f);
+    lastByGroup[group] = key; lastByGroup[id + '|*'] = key;
+    if (frames.size > FRAME_CAP) frames.delete(frames.keys().next().value);
     return f;
+  }
+
+  // Budget of new compositions per rendered frame, then spend what's left on queued warm-up poses.
+  function beginFrame() { budget = PL.Quality && PL.Quality.low ? 3 : 4; }
+  function endFrame() {
+    while (budget > 0 && warmQueue.length) { const w = warmQueue.shift(); frame(w.id, w.pose, false); }
+  }
+  // Queue the common poses of a sprite (idle, run cycle, jumps, hurt, given attack styles) for background composition.
+  function prewarm(id, attackStyles, now) {
+    if (!spec(id)) return;
+    const tag = id + '|' + (attackStyles || []).map(a => a.style).join(',');
+    if (warmed.has(tag)) return;
+    warmed.add(tag);
+    const states = [{ move: 'idle', time: 0 }, { move: 'idle', time: 0.6 }, { move: 'jump' }, { move: 'fall' }, { move: 'crouch' }, { move: 'idle', hurt: true }];
+    for (let k = 0; k < 8; k++) states.push({ move: 'run', phase: k * Math.PI / 4 + 0.1, time: k * 0.1 });
+    for (const a of attackStyles || []) {
+      for (const stage of ['windup', 'active', 'recover']) for (const u of [0, 0.34, 0.67, 1]) states.push({ move: 'idle', time: 0, attack: Object.assign({}, a, { stage, u }) });
+    }
+    const list = states.map(st => ({ id, pose: poseFor(id, st) }));
+    if (now) { const b = budget; budget = 99; for (const w of list.slice(0, 3)) frame(w.id, w.pose, false); budget = b; warmQueue.push(...list.slice(3)); }
+    else warmQueue.push(...list);
   }
 
   function idlePose(s) {
@@ -382,6 +540,7 @@ PL.CharSprites = (function () {
     if (s.kind === 'dragon') return { legs: 'stand', wing: 0 };
     if (s.kind === 'bat') return { frame: 'up' };
     if (s.kind === 'eye') return { frame: 0 };
+    if (s.kind === 'bear') return { frame: 'stand' };
     return { legs: 'stand', front: 0.4, back: 0.15 };
   }
 
@@ -395,21 +554,24 @@ PL.CharSprites = (function () {
   }
 
   // flash: false | true (white) | '#rrggbb' silhouette colour.
+  // Facing left is drawn by mirroring the canvas transform (no second, flipped copy of every frame).
   function draw(ctx, id, sx, sy, facing, pose, flash) {
     const s = spec(id);
-    const f = frame(id, pose);
-    let img;
-    const dir = facing >= 0 ? 'R' : 'L';
+    const f = frame(id, pose, true);
+    let img = f.right;
     if (flash) {
       const col = flash === true ? '#ffffff' : flash;
-      const k = col + dir;
-      img = f.fx[k] || (f.fx[k] = (dir === 'R' ? f.buf : f.buf.flipped()).silhouette(col).toCanvas());
-    } else {
-      img = dir === 'R' ? f.right : (f.left || (f.left = f.buf.flipped().toCanvas()));
+      img = f.fx[col] || (f.fx[col] = f.buf.silhouette(col).toCanvas());
     }
     const k = s.pixelScale || 1, { F, AX, FOOT } = dims(s);
-    const ax = dir === 'R' ? AX * k : F * k - 1 - AX * k;
-    ctx.drawImage(img, Math.round(sx) - ax, Math.round(sy) - (FOOT + 1) * k);
+    const y = Math.round(sy) - (FOOT + 1) * k;
+    if (facing >= 0) { ctx.drawImage(img, Math.round(sx) - AX * k, y); return; }
+    const x = Math.round(sx) - (F * k - 1 - AX * k);
+    ctx.save();
+    ctx.translate(x + img.width, y);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
   }
 
   // Shared animation logic: turns a simple state description into a pose for any sprite kind.
@@ -431,6 +593,20 @@ PL.CharSprites = (function () {
     }
     if (s.kind === 'bat') return { frame: Math.floor((st.time || 0) * (a ? 16 : 10)) % 2 ? 'up' : 'down' };
     if (s.kind === 'eye') return { frame: Math.floor((st.time || 0) * (a ? 10 : 5)) % 2 };
+    if (s.kind === 'bear') {
+      let fr = st.move === 'run' ? 'walk' + (Math.floor((st.phase || 0) / (Math.PI / 2)) % 4) : (Math.floor((st.time || 0) * 1.2) % 2 ? 'standB' : 'stand');
+      if (a) {
+        const fast = Math.floor((st.time || 0) * 12) % 2;
+        switch (a.style) {
+          case 'slam': fr = a.stage === 'windup' ? 'rear' : 'slam'; break;
+          case 'thrust': fr = a.stage === 'windup' ? 'crouch' : a.stage === 'active' ? (fast ? 'charge0' : 'charge1') : 'stand'; break;
+          case 'roar': fr = a.stage === 'windup' ? 'roarPre' : 'roar'; break;
+          case 'maul': fr = a.stage === 'windup' ? 'swipeUp' : a.stage === 'active' ? (Math.floor((a.u || 0) * 4) % 2 ? 'swipeUp' : 'swipe') : 'stand'; break;
+          default: fr = a.stage === 'windup' ? 'swipeUp' : a.stage === 'active' ? 'swipe' : (a.u < 0.4 ? 'swipe' : 'stand');
+        }
+      }
+      return { frame: fr };
+    }
     if (s.kind === 'dragon') {
       const walk = st.move === 'run' ? (Math.floor((st.phase || 0) / Math.PI) % 2 ? 'walk1' : 'walk0') : 'stand';
       return { legs: walk, wing: Math.floor((st.time || 0) * (a ? 9 : 4)) % 2, mouth: !!(a && (a.stage === 'active' || a.style === 'breath' && a.stage !== 'windup')) };
@@ -445,9 +621,14 @@ PL.CharSprites = (function () {
       p.legs = 'crouch'; p.front = 1.3; p.back = -0.4; if (hasW) p.weapon = 1.6;
     } else if (st.move === 'run') {
       const sn = Math.sin(st.phase || 0);
-      p.legs = runFrame; p.front = R.front + sn * 0.35; p.back = R.back - 0.05 - sn * (s.rest ? 0.2 : 0.6); if (hasW) p.weapon = R.weapon + sn * 0.2;
+      p.legs = 'r' + (Math.floor((st.phase || 0) / (Math.PI / 3)) % 6); // 6-frame run cycle
+      p.front = R.front + sn * 0.35; p.back = R.back - 0.05 - sn * (s.rest ? 0.2 : 0.6); if (hasW) p.weapon = R.weapon + sn * 0.2;
+      p.lean = 1; // lean into the run
+    } else if (!a) {
+      // idle breathing: knees soften every ~0.7s and the upper body sinks a pixel
+      if (Math.floor((st.time || 0) * 1.4) % 2) { p.legs = 'standB'; if (hasW) p.weapon = R.weapon + 0.12; }
     }
-    if (st.hurt) { p.front = -0.3; p.back = -0.5; if (hasW) p.weapon = (R.weapon || 0) + 0.5; }
+    if (st.hurt) { p.front = -0.3; p.back = -0.5; p.lean = -1; if (hasW) p.weapon = (R.weapon || 0) + 0.5; }
 
     if (a) {
       const u = PL.U.clamp(a.u || 0, 0, 1);
@@ -458,13 +639,27 @@ PL.CharSprites = (function () {
       switch (a.style) {
         case 'swing': {
           const from = a.from != null ? a.from : 3.3, to = a.to != null ? a.to : 0.45;
+          const over = to + (to < from ? -0.3 : 0.3); // follow-through carries the blade past the target
           if (a.stage === 'windup') f = PL.U.lerp(restW, from, ease);
-          else if (a.stage === 'active') f = PL.U.lerp(from, to, u);
-          else f = PL.U.lerp(to, restW, Math.max(0, u - 0.5) * 2);
+          else if (a.stage === 'active') f = PL.U.lerp(from, to, ease);
+          else f = u < 0.35 ? PL.U.lerp(to, over, u / 0.35) : PL.U.lerp(over, restW, (u - 0.35) / 0.65);
           w = f; p.back = 0.3;
-          if (ground) p.legs = 'run0';
+          if (ground) p.legs = a.stage === 'windup' ? 'crouch' : 'run0';
           break;
         }
+        case 'cast2': // rising backhand cast
+          if (a.stage === 'windup') { f = PL.U.lerp(R.front, 0.2, ease); w = 1.2; }
+          else if (a.stage === 'active') { f = 2.2; w = 2.4; }
+          else { f = 1.4; w = 2.6; }
+          p.back = 0.3;
+          if (ground && st.move !== 'run') p.legs = 'run0';
+          break;
+        case 'castBig': // both hands up, then thrust forward
+          if (a.stage === 'windup') { f = PL.U.lerp(R.front, 3.0, ease); w = 3.1; p.back = PL.U.lerp(0.15, 2.9, ease); }
+          else if (a.stage === 'active') { f = 1.6; w = 1.7; p.back = 1.5; }
+          else { f = 1.2; w = 2.2; p.back = 0.6; }
+          if (ground) p.legs = a.stage === 'windup' ? 'crouch' : 'run0';
+          break;
         case 'slam':
           if (a.stage === 'windup') { f = PL.U.lerp(restW, 3.3, ease); }
           else { f = a.stage === 'active' ? PL.U.lerp(3.3, 0.3, Math.min(1, u * 2)) : 0.3; if (ground) p.legs = 'crouch'; }
@@ -481,7 +676,7 @@ PL.CharSprites = (function () {
           else if (a.stage === 'active') { f = 1.6; w = 1.75; }
           else { f = 1.1; w = 2.4; }
           p.back = a.stage === 'windup' ? 1.4 : 0.5;
-          if (ground) p.legs = 'run0';
+          if (ground && st.move !== 'run') p.legs = 'run0';
           break;
         case 'shoot': case 'shootUp': {
           const aim = a.style === 'shootUp' ? 2.5 : 1.57;
@@ -489,12 +684,31 @@ PL.CharSprites = (function () {
           if (a.stage === 'windup') { p.back = aim; p.backLen = 3; p.weaponName = 'bowDrawn'; }
           else if (a.stage === 'active') { p.back = aim - 0.4; p.backLen = 6; }
           else { f = aim - 0.25; w = aim - 0.25; p.back = 0.4; }
-          if (ground) p.legs = 'run0';
+          if (ground && st.move !== 'run') p.legs = 'run0';
           break;
         }
         case 'raise':
           f = PL.U.lerp(R.front, 3.0, ease); w = 3.1; p.back = PL.U.lerp(0.15, 2.9, ease);
           if (ground && a.stage === 'active') p.legs = 'crouch';
+          break;
+        case 'jab': // back-hand straight punch
+          if (a.stage === 'windup') { f = 0.9; p.back = 0.2; if (ground) p.legs = 'crouch'; }
+          else if (a.stage === 'active') { f = -0.2; p.back = 1.57; p.backLen = 11; if (ground) p.legs = 'run0'; }
+          else { f = 0.6; p.back = 0.9; p.backLen = 8; }
+          w = f;
+          break;
+        case 'kick':
+          if (a.stage === 'windup') { f = 1.2; p.back = -0.4; if (ground) p.legs = 'crouch'; }
+          else if (a.stage === 'active') { f = 0.9; p.back = -0.8; if (ground) p.legs = 'kick'; }
+          else { f = 0.6; p.back = 0; if (ground) p.legs = u < 0.5 ? 'kick' : 'stand'; }
+          w = f;
+          break;
+        case 'parry': // forearms crossed up in front of the face
+          f = 2.3; p.back = 2.0; w = f;
+          if (ground) p.legs = 'crouch';
+          break;
+        case 'dive': // plunging down with the weapon pointed at the ground
+          f = 0.35; w = 0.05; p.back = 2.6;
           break;
         case 'guard':
           f = 0.7; w = 2.0; p.back = 1.5; p.backLen = 6;
@@ -516,6 +730,13 @@ PL.CharSprites = (function () {
       }
       p.front = f;
       if (hasW) p.weapon = w;
+      // Body language: pull back on the wind-up, commit forward on the hit, settle during recovery.
+      const melee = a.style === 'swing' || a.style === 'slam' || a.style === 'thrust' || a.style === 'punch' || a.style === 'bash' || a.style === 'jab' || a.style === 'kick';
+      if (a.stage === 'windup') p.lean = melee ? -1 : (a.style === 'shoot' || a.style === 'shootUp') ? -1 : 0;
+      else if (a.stage === 'active') p.lean = (melee || a.style === 'cast' || a.style === 'cast2' || a.style === 'castBig') ? 1 : 0;
+      else p.lean = u < 0.5 && melee ? 1 : 0;
+      if (a.crouch && ground) p.legs = 'crouch';
+      if (st.hurt) p.lean = -1;
       // Shield bearers keep the shield up through ordinary swings.
       if (s.shield && (a.style === 'swing' || a.style === 'thrust')) p.back = Math.max(p.back, 1.1);
     }
@@ -572,7 +793,8 @@ PL.CharSprites = (function () {
 
   return {
     has: (id) => !!(PL.SPRITE_SPECS && PL.SPRITE_SPECS[id]),
-    draw, poseFor, portrait, pixels, drawShadow,
+    draw, poseFor, portrait, pixels, drawShadow, beginFrame, endFrame, prewarm,
+    cacheSize: () => frames.size,
     height: (id) => info(id).h,
     width: (id) => info(id).w
   };
