@@ -305,13 +305,25 @@ PL.UI = (function () {
   }
 
   // ---------------- HUD ----------------
+  // Bars animate their width; rewriting it every frame (energy/HP regenerating) restarted the CSS transition
+  // forever, so the bar never moved. Only touch the style when the rounded value actually changes.
+  const barCache = {};
+  function setBarWidth(id, pct) {
+    const v = Math.round(PL.U.clamp(pct, 0, 100) * 2) / 2;
+    if (barCache[id] === v) return;
+    barCache[id] = v;
+    el(id).style.width = v + '%';
+  }
+
   function updateHUD(game) {
     const p = game.player;
     el('hud-level').textContent = `Ур. ${p.level}`;
     const hpPct = Math.max(0, p.hp / p.maxHp) * 100;
-    el('hud-hp-fill').style.width = hpPct + '%';
+    setBarWidth('hud-hp-fill', hpPct);
     el('hud-hp-text').textContent = `${Math.ceil(Math.max(0, p.hp))}/${Math.round(p.maxHp)}`;
-    el('hud-nrg-fill').style.width = Math.max(0, p.energy / p.energyMax) * 100 + '%';
+    setBarWidth('hud-nrg-fill', Math.max(0, p.energy / p.energyMax) * 100);
+    const nrgText = `${Math.floor(Math.max(0, p.energy))}/${Math.round(p.energyMax)}`;
+    if (barCache.nrgText !== nrgText) { barCache.nrgText = nrgText; el('hud-nrg-text').textContent = nrgText; }
     setupHudForClass(p.classId);
     el('hud-mode-info').textContent = game.mode.getHudInfo();
 
@@ -338,7 +350,7 @@ PL.UI = (function () {
     if (boss) {
       wrap.classList.remove('hidden');
       el('boss-name').textContent = boss.name;
-      el('boss-hp-fill').style.width = Math.max(0, boss.hp / boss.maxHp) * 100 + '%';
+      setBarWidth('boss-hp-fill', Math.max(0, boss.hp / boss.maxHp) * 100);
       el('boss-phase').textContent = `Фаза ${boss.phaseIndex + 1}/${boss.phases.length}`;
       updateBossWarning(boss);
     } else {

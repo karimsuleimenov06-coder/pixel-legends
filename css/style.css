@@ -227,8 +227,9 @@ canvas.sprite, .icon { image-rendering: pixelated; image-rendering: crisp-edges;
 .bar { position: relative; height: 18px; margin-bottom: 8px; background: var(--edge); overflow: hidden; }
 .bar-fill { height: 100%; width: 100%; transition: width 0.15s steps(4); }
 .hp-bar .bar-fill { background: linear-gradient(180deg, #ff9a7a 0 25%, #e8302a 25% 75%, #a01818 75% 100%); }
-.nrg-bar { height: 12px; }
-.nrg-bar .bar-fill { background: linear-gradient(180deg, #9ae4ff 0 30%, #2a8ae8 30% 100%); }
+.nrg-bar { height: 15px; }
+.nrg-bar .bar-text { font-size: 12px; line-height: 15px; }
+.nrg-bar .bar-fill { background: linear-gradient(180deg, #9ae4ff 0 30%, #2a8ae8 30% 100%); transition: none; }
 .bar-text { position: absolute; inset: 0; text-align: center; font-size: 14px; font-weight: 700; color: #fff; line-height: 18px; }
 .bar .icon { position: absolute; left: 2px; top: 1px; height: 16px; width: 16px; z-index: 2; }
 
@@ -317,7 +318,8 @@ canvas.sprite, .icon { image-rendering: pixelated; image-rendering: crisp-edges;
   .bar { height: 12px; margin-bottom: 5px; }
   .bar-text { font-size: 10px; line-height: 12px; }
   .bar .icon { height: 10px; width: 10px; }
-  .nrg-bar { height: 7px; }
+  .nrg-bar { height: 11px; }
+  .nrg-bar .bar-text { font-size: 9px; line-height: 11px; }
   .nrg-bar .icon { height: 7px; width: 7px; }
   .hud-top-right { top: 8px; right: 52px; font-size: 11px; padding: 2px 7px; max-width: 34vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .btn-pause { top: 8px; right: max(8px, env(safe-area-inset-right, 0px)); width: 32px; height: 28px; }
@@ -347,7 +349,8 @@ canvas.sprite, .icon { image-rendering: pixelated; image-rendering: crisp-edges;
   .class-icon { height: 80px; } .class-icon canvas { height: 72px; }
   .mode-art { height: 56px; } .mode-art canvas { height: 50px; }
 }
-.nrg-bar .icon { height: 12px; width: 12px; top: 0; }
+.nrg-bar .icon { height: 12px; width: 12px; top: 1px; }
+@media (hover: none), (pointer: coarse) { .nrg-bar .icon { height: 9px; width: 9px; top: 1px; } }
 
 /* Small text: drop shadow only — an all-round outline fills narrow glyph gaps (С looks like О). */
 .submode-name, .skill-node-name, .bar-label, .bar-text, .boss-name, .class-stats-mini, .mode-desc, .class-desc,
