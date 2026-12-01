@@ -558,11 +558,14 @@ body.in-dialogue .btn-pause, body.in-dialogue .quest-tracker, body.in-dialogue #
   .story-sub { font-size: 13px; }
   .name-input { font-size: 18px; padding: 7px 10px; }
 }
-/* 2.1: the main menu got a sixth entry — on short (phone) screens lay the buttons out in two columns */
+/* 2.1: the main menu has five buttons — on short (phone) screens they stay in one column, just more compact */
 @media (max-height: 500px) {
-  #screen-menu .menu-buttons { display: grid; grid-template-columns: 1fr 1fr; width: min(640px, 92vw); gap: 10px; }
-  #screen-menu .menu-buttons .fs-hint { grid-column: 1 / -1; }
-  #screen-menu .menu-buttons #btn-graphics { grid-column: 1 / -1; justify-self: center; width: 50%; }
+  #screen-menu { gap: 6px; }
+  #screen-menu .title-wrap { margin-bottom: 0; }
+  #screen-menu .game-title { font-size: clamp(22px, 9vh, 40px); }
+  #screen-menu .game-subtitle { margin-top: 10px; font-size: 13px; }
+  #screen-menu .menu-buttons { width: min(300px, 62vw); gap: 6px; }
+  #screen-menu .menu-buttons .btn { font-size: 15px; padding: 5px 12px; }
 }
 /* 2.1 ending card */
 #screen-ending { background: rgba(2, 3, 10, 0.92); gap: 12px; text-align: center; }
