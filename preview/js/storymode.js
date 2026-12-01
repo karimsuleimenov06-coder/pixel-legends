@@ -159,6 +159,22 @@ PL.StoryArt = (function () {
       for (let y = 0; y < 7; y++) for (let x = 0; x < 16; x++) { const nx = (x - 8) / 8, ny = (y - 7) / 7; if (nx * nx + ny * ny > 1) continue; b.put(x, y, nx < -0.2 ? '#9aa0a8' : '#7a7e86'); }
       b.outline(-0.6); return b.toCanvas();
     }),
+    bell: make('bell', () => {
+      const b = B(26, 44);
+      b.rect(2, 0, 22, 3, '#5a3a22'); b.rect(3, 3, 2, 41, '#5a3a22'); b.rect(21, 3, 2, 41, '#5a3a22');
+      b.rect(12, 3, 2, 4, '#4a4e56');
+      for (let y = 7; y < 24; y++) { const w = Math.round(3 + (y - 7) * 0.45); b.rect(13 - w, y, w * 2, 1, y < 10 ? '#e0b040' : '#c8902a'); b.put(13 - w, y, '#ffd870'); }
+      b.rect(6, 24, 14, 2, '#a8742a'); b.rect(12, 26, 2, 3, '#6a4a10');
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    riftgate: make('riftgate', () => {
+      const b = B(40, 80), r = PL.Pixel.rng(5);
+      for (let y = 0; y < 80; y++) {
+        const w = Math.round(Math.sin(y / 80 * Math.PI) * 16 + (r() - 0.5) * 3);
+        for (let x = 20 - w; x < 20 + w; x++) { const e = Math.abs(x - 20) / Math.max(1, w); b.put(x, y, e > 0.8 ? '#5a2a8a' : e > 0.45 ? '#9a50e8' : e > 0.15 ? '#d8a8ff' : '#ffffff'); }
+      }
+      return b.toCanvas();
+    }),
     door: make('door', () => {
       const b = B(20, 34);
       b.rect(0, 0, 20, 34, '#4a3020'); b.rect(2, 2, 16, 32, '#7a5434');
@@ -271,6 +287,18 @@ PL.StoryMode = class StoryMode {
     this.target = this.busy ? null : this.findTarget(p);
     PL.Input.interactNear = !!this.target;
     if (PL.StoryUI) PL.StoryUI.setTalk(this.target ? this.target.label : null);
+    // a yielding boss leaves the fight: no death burst, the encounter simply ends
+    if (this.encounter && this.encounter.yieldAt) {
+      const b = game.enemies.find(e => e.isBoss && e.alive);
+      if (b && (b._yield || b.hp <= b.maxHp * this.encounter.yieldAt)) {
+        this.valeYieldX = b.x;
+        this.onEnemyDefeated(b); // the experience still counts
+        PL.Particles.spawnBurst(b.x, b.y - b.h * 0.5, '#6ad9ff', 24, 160);
+        game.enemies = [];
+        PL.Projectiles.clear(); PL.Hazards.clear();
+        this.onAllEnemiesCleared();
+      }
+    }
     if (this.busy) return;
     if (this.pendingAfter) {
       this.pendingAfter.t -= dt;
@@ -376,6 +404,15 @@ PL.StoryMode = class StoryMode {
       if (enc.boss) {
         const bd = PL.StoryData.BOSSES[enc.boss];
         const b = PL.createBoss(bd.def, enc.bossX, bd.mult);
+        if (enc.hideNpc) { const n = this.npc(enc.hideNpc); if (n) n.visible = false; }
+        if (enc.yieldAt) {
+          // a boss that yields instead of shattering (Vale): damage can't take it below the threshold
+          const floor = b.maxHp * enc.yieldAt, orig = b.takeBossDamage.bind(b);
+          b.takeBossDamage = (amount, opts) => {
+            if (b.hp - amount <= floor) { amount = Math.max(0, b.hp - floor - 0.5); b._yield = true; }
+            return orig(amount, opts);
+          };
+        }
         this.game.enemies = [b];
         this.game.setEnemyFocus(b);
         this.game.announceBoss(b.name);
@@ -490,6 +527,35 @@ PL.StoryMode = class StoryMode {
     if (o) PL.Particles.spawnBurst(o.x, o.y - 30, '#ffd08a', 12, 80);
     PL.Audio.sfx.magic();
     PL.UI.showToast(`Сигнальный фонарь: ${Math.min(3, this.d.items.quest.lantern || 0)}/3`);
+  }
+
+  ringBell(id) {
+    this.d.flags['rang_' + id] = 1;
+    PL.StorySave.persist();
+    PL.Audio.sfx.levelUp();
+    PL.World.camera.shake(4, 0.3);
+    const o = this.objects.find(x => x.id === id);
+    if (o) PL.Particles.spawnBurst(o.x, o.y - 30, '#ffe9a0', 16, 120);
+    if (PL.Quests.isActive('s_bells')) { PL.Quests.addItem('bell', 1); PL.UI.showToast(`Колокол: ${Math.min(3, this.d.items.quest.bell || 0)}/3`); }
+    else PL.UI.showToast('Колокол гудит под сводами Собора');
+  }
+
+  // Ending: a slow fade, the epilogue over black, then the ending card. The story stays at the Rift afterwards,
+  // so other endings can be chosen from the same save.
+  async playEnding(id) {
+    const d = this.d, E = PL.StoryData.ENDINGS.find(e => e.id === id);
+    await this.fadeTo(1, 1.2);
+    PL.Audio.setMusicIntensity(1);
+    await this.say(PL.StoryData.ENDING_TEXT[id]);
+    const isNew = !d.endings.includes(id);
+    if (isNew) d.endings.push(id);
+    d.flags.ending_chosen = 1;
+    d.lastEnding = id;
+    d.checkpoint = { id: 'source_rift', x: 560 };
+    d.location = { id: 'source_rift', x: 560 };
+    PL.StorySave.persist();
+    PL.Quests.checkAll();
+    PL.StoryUI.showEnding(E, isNew);
   }
 
   async readTomb() {

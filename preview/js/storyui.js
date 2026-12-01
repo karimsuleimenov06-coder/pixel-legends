@@ -243,6 +243,30 @@ PL.StoryUI = (function () {
     S.run(() => S.goTo(r.hub.loc, r.hub.x));
   }
 
+  // ---------------- ending card ----------------
+  function showEnding(E, isNew) {
+    const d = D();
+    PL.Game.pause();
+    PL.UI.showHud(false);
+    el('level-up-toast').classList.add('hidden'); // no quest toast over the ending card
+    clearTimeout(PL.UI.showToast._timer);
+    el('ending-kicker').textContent = E.secret ? 'Секретная концовка' : 'Концовка';
+    el('ending-title').textContent = E.name;
+    el('ending-new').classList.toggle('hidden', !isNew);
+    el('ending-count').textContent = `Открыто концовок: ${d.endings.length}/${PL.StoryData.ENDINGS.length}`;
+    el('ending-hint').textContent = d.endings.length < PL.StoryData.ENDINGS.length
+      ? 'Сохранение осталось у Разлома: через «Продолжить» можно выбрать другой путь. Некоторые пути открываются только тем, кто сделал всё по-особенному.'
+      : 'Все концовки открыты. Спасибо, что прошли эту историю до конца!';
+    PL.UI.showScreen('ending');
+    PL.Audio.sfx.levelUp();
+  }
+  function endingToMenu() {
+    PL.Game.stop();
+    PL.UI.showHud(false);
+    renderMenu();
+    PL.UI.showScreen('story');
+  }
+
   // ---------------- defeat ----------------
   function showDefeat() {
     PL.UI.showHud(false);
@@ -269,6 +293,7 @@ PL.StoryUI = (function () {
       case 'story-skilltree': PL.UI.renderSkillTree(); PL.UI.showScreen('skilltree'); return true;
       case 'story-close-panel': closePanel(false); return true;
       case 'story-respawn': respawn(); return true;
+      case 'story-ending-menu': endingToMenu(); return true;
     }
     return false;
   }
@@ -294,6 +319,6 @@ PL.StoryUI = (function () {
 
   return {
     init, handle, renderMenu, leavePick, beginNew, get picking() { return picking; },
-    onStoryStart, onStoryEnd, setTalk, updateTracker, openPause, openJournal, openMap, showDefeat
+    onStoryStart, onStoryEnd, setTalk, updateTracker, openPause, openJournal, openMap, showDefeat, showEnding
   };
 })();

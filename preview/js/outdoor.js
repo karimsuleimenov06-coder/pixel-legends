@@ -245,6 +245,7 @@ PL.Outdoor = (function () {
     for (const bld of o.buildings || []) {
       if (bld.kind === 'windmill') { const m = windmill(); put(m, bld.x - 38, gy - m.height + 2); continue; }
       if (bld.kind === 'crypt') { const m = mausoleum(); put(m, bld.x - m.width / 2, gy - m.height + 1); continue; }
+      if (bld.kind === 'cathedral') { const m = cathedralFront(); put(m, bld.x - m.width / 2, gy - m.height + 1); continue; }
       if (bld.kind === 'mine') { const m = mineEntrance(); put(m, bld.x - m.width / 2, gy - m.height + 1); continue; }
       const hs = house(bld.kind, r);
       put(hs.img, bld.x - hs.doorX, gy - hs.img.height + 1);
@@ -356,6 +357,28 @@ PL.Outdoor = (function () {
     b.polygon([[7, 0], [7, h], [4, h], [2, h * 0.45]], '#c070ff');
     b.put(6, 3, '#f0d0ff'); b.put(6, 4, '#f0d0ff');
     b.outline(-0.6); return b.toCanvas();
+  }
+  function cathedralFront() {
+    const W = 170, H = 190, b = new (Buf())(W, H), cx = W / 2;
+    const stoneAt = (x, y) => { const row = Math.floor(y / 6), off = row % 2 ? 6 : 0; return (y % 6 === 5 || (x + off) % 13 === 12) ? '#4a4658' : PL.U.hashNoise(x >> 1, y >> 1, 8) > 0.82 ? '#7e7a8e' : '#6a6678'; };
+    for (let y = 70; y < H; y++) for (let x = 12; x < W - 12; x++) b.put(x, y, stoneAt(x, y));
+    // central tower and spire
+    for (let y = 30; y < 70; y++) for (let x = cx - 24; x < cx + 24; x++) b.put(x, y, stoneAt(x, y));
+    b.polygon([[cx - 28, 32], [cx, 0], [cx + 28, 32]], '#3e3a4c'); b.line(cx - 28, 32, cx, 0, '#5e5a6e', 2); b.rect(cx - 1, 0, 2, 8, '#c8a040');
+    // side gables
+    b.polygon([[8, 72], [cx - 30, 46], [cx - 30, 72]], '#3e3a4c'); b.polygon([[W - 8, 72], [cx + 30, 46], [cx + 30, 72]], '#3e3a4c');
+    // rose window
+    for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) {
+      const d = Math.hypot(x, y); if (d > 14) continue;
+      const a = Math.atan2(y, x), seg = Math.floor((a + Math.PI) / (Math.PI / 4));
+      b.put(cx + x, 52 + y, d > 12.5 ? '#3a3646' : d < 3 ? '#ffd870' : ['#c83a5a', '#3a6ad0', '#e0b040', '#2a9a7a', '#8a3ad0', '#c83a5a', '#3a6ad0', '#e0b040'][seg]);
+    }
+    // tall windows and the portal
+    for (const wx of [30, W - 44]) { b.rect(wx, 96, 14, 40, '#2a2636'); b.rect(wx + 2, 100, 10, 34, '#6a4ab0'); b.rect(wx + 6, 100, 2, 34, '#2a2636'); b.polygon([[wx, 96], [wx + 7, 88], [wx + 14, 96]], '#2a2636'); }
+    b.rect(cx - 20, H - 58, 40, 58, '#2a1e18'); b.polygon([[cx - 20, H - 58], [cx, H - 76], [cx + 20, H - 58]], '#2a1e18');
+    b.rect(cx - 17, H - 56, 34, 56, '#5a3a22'); b.rect(cx - 1, H - 56, 2, 56, '#2a1e18'); b.rect(cx - 6, H - 30, 3, 3, '#e0b040'); b.rect(cx + 3, H - 30, 3, 3, '#e0b040');
+    b.rect(cx - 26, H - 4, 52, 4, '#8a8694');
+    b.outline(-0.75); return b.toCanvas();
   }
   function torchPost() {
     const b = new (Buf())(8, 34);

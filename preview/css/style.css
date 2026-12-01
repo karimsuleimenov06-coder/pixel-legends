@@ -564,3 +564,8 @@ body.in-dialogue .btn-pause, body.in-dialogue .quest-tracker, body.in-dialogue #
   #screen-menu .menu-buttons .fs-hint { grid-column: 1 / -1; }
   #screen-menu .menu-buttons #btn-graphics { grid-column: 1 / -1; justify-self: center; width: 50%; }
 }
+/* 2.1 ending card */
+#screen-ending { background: rgba(2, 3, 10, 0.92); gap: 12px; text-align: center; }
+.ending-kicker { font-size: 16px; color: var(--muted); letter-spacing: 3px; text-transform: uppercase; text-shadow: 2px 2px 0 var(--edge); }
+.ending-title { font-size: clamp(20px, 4vw, 38px); }
+.ending-new { font-size: 18px; color: #8affa8; text-shadow: 2px 2px 0 var(--edge); animation: dlgBlink 1s steps(2) 3; }

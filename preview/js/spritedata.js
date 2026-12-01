@@ -429,6 +429,17 @@ window.PL = window.PL || {};
       pal: { A: '#a8843a', a: '#5e4a20', L: '#e0c070', R: '#6ad9ff', E: '#c8f4ff' },
       limbs: limbs('#8a8e98', '#5e626a', '#6a6e78', '#4a4e56')
     },
+    // Taiga hunters (2.1): old Ulf in a fur hood with a boar spear, and Saima the tracker
+    ulf: {
+      head: HEAD_HOOD, headOver: [{ dx: 5, dy: 8, rows: ['hHHHHh', '.hHHh.', '..hh..'] }], torso: TORSO_LEATHER, weapon: 'spear', legThick: 4, armThick: 4,
+      pal: Object.assign({ H: '#8a6a4a', h: '#5a4430', Y: '#c8b49a', d: '#2a1e14', A: '#7a5a3a', a: '#4a3420', L: '#a8845a', B: '#e8e0d0', b: '#5a4430', G: '#c8a040' }, SKIN, { S: '#d0a07a', s: '#a07450' }),
+      limbs: limbs('#7a5a3a', '#d0a07a', '#4a3e30', '#3a2a1a')
+    },
+    saima: {
+      head: HEAD_HOOD, torso: TORSO_LEATHER, weapon: 'bow', back: quiver('#e8e4d8', '#8a8e98', '#5a4430', '#3a2a1a'),
+      pal: Object.assign({ H: '#e8e0d0', h: '#b8ae9c', Y: '#ffffff', d: '#4a4038', A: '#5a6a7a', a: '#3a4652', L: '#7a8a9a', B: '#8a5a30', b: '#4a3018', G: '#c8a040' }, SKIN),
+      limbs: limbs('#5a6a7a', '#e6c29a', '#4a4038', '#3a2a1a')
+    },
     forest_wolf: {
       kind: 'quad', body: WOLF_BODY, head: WOLF_HEAD, headOpen: WOLF_HEAD_OPEN, hitW: 26,
       pal: { A: '#7a7670', a: '#4e4a46', L: '#a8a49c', E: '#ffc83a', T: '#f0ece0', d: '#1e1c1a' }

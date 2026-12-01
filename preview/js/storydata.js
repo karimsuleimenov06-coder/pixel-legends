@@ -7,7 +7,7 @@ PL.StoryData = (function () {
   const Q = () => PL.Quests;
 
   // Part 1 preview: chapters after Тихий Брод are shown on the map as «Скоро».
-  const PLAYABLE_CHAPTERS = 7;
+  const PLAYABLE_CHAPTERS = 10; // the whole story is playable
 
   const CHAPTERS = [
     'Пролог: Лесная дорога', 'Глава 1: Туманный лес', 'Глава 2: Тихий Брод', 'Глава 3: Старый склеп', 'Глава 4: Огненные копи',
@@ -23,9 +23,9 @@ PL.StoryData = (function () {
     { id: 'mines', name: 'Огненные копи', x: 60, y: 76, chapter: 4, hub: { loc: 'mines_gate', x: 120 } },
     { id: 'void', name: 'Руины Пустоты', x: 63, y: 44, chapter: 5, hub: { loc: 'void_edge', x: 120 } },
     { id: 'sky', name: 'Небесные руины', x: 76, y: 18, chapter: 6, hub: { loc: 'sky_path', x: 120 } },
-    { id: 'cathedral', name: 'Собор', x: 80, y: 52, chapter: 7 },
-    { id: 'taiga', name: 'Ледяная тайга', x: 22, y: 20, chapter: 8 },
-    { id: 'source', name: 'Источник', x: 92, y: 32, chapter: 9 }
+    { id: 'cathedral', name: 'Собор', x: 80, y: 52, chapter: 7, hub: { loc: 'cathedral_square', x: 120 } },
+    { id: 'taiga', name: 'Ледяная тайга', x: 22, y: 20, chapter: 8, hub: { loc: 'taiga_camp', x: 160 } },
+    { id: 'source', name: 'Источник', x: 92, y: 32, chapter: 9, hub: { loc: 'source_path', x: 120 } }
   ];
 
   // roads drawn between places on the world map
@@ -60,7 +60,7 @@ PL.StoryData = (function () {
     ilva_stone: { name: 'Камень с письменами', desc: 'Осколок со знаками, которые не может прочесть даже Илва.', from: 'Подарок Илвы за три древних надписи', bonus: { ability: 0.06 }, bonusText: '+6% к урону умений' },
     torvald_badge: { name: 'Значок Торвальда', desc: 'Потёртый полковой значок. Торвальд сказал, что он своё отслужил.', from: 'Благодарность Торвальда за шлем Ивара', bonus: { def: 0.06 }, bonusText: '+6% к защите' },
     vale_lens: { name: 'Линза Вэйла', desc: 'Треснувшая линза от очков картографа.', from: 'Найдена в лаборатории Вэйла, Руины Пустоты', bonus: { energy: 0.08 }, bonusText: '+8% энергии' },
-    brod_key: { name: 'Ключ от дома у колодца', desc: '«Это твой дом, пока сам не решишь иначе», — сказала Мирра.', from: 'Глава 7', skillPoint: true, bonusText: '+1 очко навыков (один раз)' }
+    brod_key: { name: 'Ключ от дома у колодца', desc: '«Это твой дом, пока сам не решишь иначе», — сказала Мирра.', from: 'Подарок Мирры за помощь с домом у колодца', skillPoint: true, bonusText: '+1 очко навыков (один раз)' }
   };
   const KEEPSAKE_ORDER = ['rik_compass', 'pack_claw', 'mirra_pouch', 'oggi_spoon', 'danika_feather', 'tim_marble', 'ilva_stone', 'torvald_badge', 'vale_lens', 'brod_key'];
 
@@ -260,7 +260,7 @@ PL.StoryData = (function () {
         return lines;
       }
       lines.push({
-        who: 'mirra', text: S.chapter() >= 7 ? 'Собор, значит. Береги себя, {hero}. Я серьёзно.' : S.chapter() >= 6 ? 'Горы — не лес. Там ветер сбивает с ног, а камни не прощают ошибок.' : S.chapter() >= 5 ? 'Береги себя там, у Руин. Деревне ты нужен целым.' : S.chapter() >= 4 ? 'Шахтёры — чьи-то мужья, отцы, сыновья. Верни их, если сможешь.' : S.chapter() >= 3 ? 'Ну что, пришлый? Склеп сам себя не проверит.' : 'Чего тебе, пришлый? Говори, у меня дел полно.', repeat: true,
+        who: 'mirra', text: S.chapter() >= 9 ? 'Источник... Возвращайся, {hero}. Слышишь? Возвращайся.' : S.chapter() >= 8 ? 'В тайге мороз такой, что слова замерзают. Возьми у Огги тёплого супа в дорогу.' : S.chapter() >= 7 ? 'Собор, значит. Береги себя, {hero}. Я серьёзно.' : S.chapter() >= 6 ? 'Горы — не лес. Там ветер сбивает с ног, а камни не прощают ошибок.' : S.chapter() >= 5 ? 'Береги себя там, у Руин. Деревне ты нужен целым.' : S.chapter() >= 4 ? 'Шахтёры — чьи-то мужья, отцы, сыновья. Верни их, если сможешь.' : S.chapter() >= 3 ? 'Ну что, пришлый? Склеп сам себя не проверит.' : 'Чего тебе, пришлый? Говори, у меня дел полно.', repeat: true,
         again: 'Что-то ещё?',
         choices: [
           { text: 'Кто вы такая?', once: true, next: [m('Мирра. За деревней приглядываю я, раз больше некому. Старосту три зимы назад унесла лихорадка.'), m('С тех пор все бегут ко мне: у кого корова захворала, у кого крыша течёт, у кого сын в лес ушёл.')] },
