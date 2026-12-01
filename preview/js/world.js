@@ -24,6 +24,8 @@ const THEMES = {
   story_mist: { outdoor: 'story', style: 'mist', ambient: 0.78, tint: [0.95, 1.02, 1.0], fx: 'spores', fxColor: '#e0ecd8', fog: true },
   story_meadow: { outdoor: 'story', style: 'meadow', ambient: 1.0, tint: [1.02, 1.0, 0.96], fx: 'spores', fxColor: '#fff6c0' },
   story_dusk: { outdoor: 'story', style: 'dusk', ambient: 0.62, tint: [1.05, 0.88, 1.08], fx: 'wisps', fxColor: '#a8c0ff' },
+  story_void: { outdoor: 'story', style: 'void', ambient: 0.5, tint: [1.0, 0.82, 1.3], fx: 'sparks', fxColor: '#d04aff' },
+  story_peaks: { outdoor: 'story', style: 'peaks', ambient: 1.05, tint: [0.98, 1.0, 1.08], fx: 'snowfall', fxColor: '#ffffff' },
   story_quarry: { outdoor: 'story', style: 'quarry', ambient: 0.95, tint: [1.04, 0.98, 0.94], fx: 'ash', fxColor: '#b8aea4' },
   story_village: { outdoor: 'story', style: 'village', ambient: 1.0, tint: [1.03, 1.0, 0.95], fx: 'spores', fxColor: '#fff6c0' },
   arena: {

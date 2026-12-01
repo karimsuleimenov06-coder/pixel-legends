@@ -32,7 +32,16 @@ PL.Outdoor = (function () {
     quarry: { sky: ['#8a9cb0', '#94a4b6', '#9eacbc', '#a8b4c2', '#b4bcc6', '#c0c4c8', '#cacac6', '#d2cec4'], haze: '#c8c2b8',
       far: { leaf: '#8a8a88', dark: '#7e7e7e', light: '#969694' }, mid: { leaf: '#5e6a58', dark: '#525c4e', light: '#6a7664' },
       near: { leaf: '#3e5a3a', dark: '#30482e', light: '#4e6e48', trunk: '#5a4230', trunkD: '#3a2a1e' },
-      grass: ['#7a8a58', '#68784a', '#56643e'], dirt: ['#8a7a64', '#6e604e'], road: true, rocky: true }
+      grass: ['#7a8a58', '#68784a', '#56643e'], dirt: ['#8a7a64', '#6e604e'], road: true, rocky: true },
+    // 2.1 part 3: the edge of the Void Ruins (a rift glows in the sky) and the high path to the Sky Ruins
+    void: { sky: ['#0c0814', '#120c1e', '#1a1028', '#221432', '#2c183e', '#381c4a', '#442256', '#502862'], haze: '#3a2050',
+      far: { leaf: '#2a1a3a', dark: '#22142e', light: '#342246' }, mid: { leaf: '#1e1428', dark: '#180e20', light: '#281c34' },
+      near: { leaf: '#2a2034', dark: '#1e1626', light: '#3a2c48', trunk: '#2a2030', trunkD: '#1a1420' },
+      grass: ['#3a2e4a', '#2e243c', '#241c30'], dirt: ['#2e2636', '#221c28'], rift: true },
+    peaks: { sky: ['#4a86d0', '#5a92d6', '#6a9edc', '#7aaae2', '#8ab6e6', '#9ac2ea', '#aaceee', '#bad8f0'], haze: '#e8f0f8',
+      far: { leaf: '#b8c8d8', dark: '#aabccc', light: '#c8d6e4' }, mid: { leaf: '#5a7a72', dark: '#4e6c66', light: '#6a8a80' },
+      near: { leaf: '#3a5a4a', dark: '#2c4a3c', light: '#4a6e5a', trunk: '#4a3a2e', trunkD: '#2e2218' },
+      grass: ['#eef3f8', '#c8d2dc', '#a8b4c0'], dirt: ['#6e727a', '#5e626a'] }
   };
 
   // ---------------- trees ----------------
@@ -224,7 +233,7 @@ PL.Outdoor = (function () {
     const dyn = [];
 
     // big trees behind the play area (fewer in the village and meadows)
-    const density = th.style === 'mist' ? 1 : th.style === 'storm' ? 0.8 : th.style === 'dusk' ? 0.45 : th.style === 'quarry' ? 0.2 : 0.35;
+    const density = th.style === 'mist' ? 1 : th.style === 'storm' ? 0.8 : th.style === 'dusk' ? 0.45 : th.style === 'quarry' ? 0.2 : th.style === 'void' ? 0.3 : th.style === 'peaks' ? 0.25 : 0.35;
     for (let x = LX0 + 10; x < world.width - LX0; x += (60 + r() * 70) / density) {
       if (o.clearings && o.clearings.some(([a, b]) => x > a && x < b)) continue;
       const th2 = Math.round(110 + r() * 110);
@@ -243,9 +252,12 @@ PL.Outdoor = (function () {
     }
     for (const p of o.props || []) {
       const img = p.kind === 'fence' ? fence(p.len || 60) : p.kind === 'well' ? well() : p.kind === 'stall' ? stall() : p.kind === 'bush' ? bush(r) : p.kind === 'stone' ? stone(r, th.style === 'mist')
+        : p.kind === 'ruin' ? ruinColumn(r, th.style === 'void' ? ['#4a3e5a', '#5e5070', '#2e2638'] : ['#b8c0cc', '#d4dae2', '#8a929e'])
+        : p.kind === 'voidcrystal' ? voidCrystal(r)
         : p.kind === 'grave' ? grave(r) : p.kind === 'deadtree' ? deadTree(r) : p.kind === 'minecart' ? mineCart() : p.kind === 'rocks' ? rockPile(r) : p.kind === 'torch' ? torchPost() : null;
       if (img) put(img, p.x - img.width / 2, gy - img.height + 1);
       if (p.kind === 'torch') dyn.push({ type: 'torch', x: p.x - 3, y: gy - 38 });
+      if (p.kind === 'voidcrystal') dyn.push({ type: 'glow', x: p.x, y: gy - 10, color: '#b04aff', r: 46, i: 0.5 });
       if (p.kind === 'campfire') { put(campfire(), p.x - 13, gy - 8); dyn.push({ type: 'campfire', x: p.x, y: gy - 9 }); }
     }
     if (!o.noBushes) for (let x = 40 + r() * 80; x < world.width - 40; x += 90 + r() * 160) { if (!(o.clearings || []).some(([a, b]) => x > a && x < b)) { const k = bush(r); put(k, x - k.width / 2, gy - k.height + 2); } }
@@ -327,6 +339,24 @@ PL.Outdoor = (function () {
     }
     b.outline(-0.65); return b.toCanvas();
   }
+  function ruinColumn(r, pal) {
+    const h = 40 + Math.floor(r() * 40), b = new (Buf())(20, h + 4), broken = r() < 0.6;
+    for (let x = 4; x < 16; x++) {
+      const top = broken ? 4 + Math.floor(PL.U.hashNoise(x >> 1, h, 5) * 9) : 4;
+      b.rect(x, top, 1, h + 4 - top, x < 7 ? pal[1] : x > 12 ? pal[2] : pal[0]);
+    }
+    for (let y = 14; y < h; y += 9) b.rect(4, y, 12, 1, pal[2]);
+    if (!broken) b.rect(2, 2, 16, 3, pal[1]);
+    b.rect(1, h + 1, 18, 3, pal[2]);
+    b.outline(-0.7); return b.toCanvas();
+  }
+  function voidCrystal(r) {
+    const h = 16 + Math.floor(r() * 14), b = new (Buf())(14, h);
+    b.polygon([[7, 0], [12, h * 0.45], [9, h], [4, h], [2, h * 0.45]], '#8a3ad0');
+    b.polygon([[7, 0], [7, h], [4, h], [2, h * 0.45]], '#c070ff');
+    b.put(6, 3, '#f0d0ff'); b.put(6, 4, '#f0d0ff');
+    b.outline(-0.6); return b.toCanvas();
+  }
   function torchPost() {
     const b = new (Buf())(8, 34);
     b.rect(3, 6, 2, 28, '#5a3a22'); b.rect(1, 4, 6, 3, '#4a4e56');
@@ -351,6 +381,20 @@ PL.Outdoor = (function () {
     if (T.style === 'storm' && T.flash > 0) { ctx.globalAlpha = Math.min(0.7, T.flash); ctx.fillStyle = '#c8d4ff'; ctx.fillRect(0, top, PL.VIEW_W, gy - top); ctx.globalAlpha = 1; }
     const lay = (img, f, bottom) => { const w = img.width, off = -Math.round(camX * f) % w; for (let x = off - w; x < PL.VIEW_W + w; x += w) ctx.drawImage(img, x, bottom - img.height); };
     const haze = (y0, h, a) => { ctx.fillStyle = S.haze; for (let i = 0; i < h; i += 2) { ctx.globalAlpha = a * (i / h); ctx.fillRect(0, y0 + i, PL.VIEW_W, 2); } ctx.globalAlpha = 1; };
+    if (S.rift) {
+      // a glowing crack across the night sky: the Rift seen from the Void Ruins
+      if (!T.riftImg) {
+        // pixel-art crack: a dark violet halo, a bright edge and a white-hot core, all hard-edged
+        const rb = new (Buf())(900, 120), rr = PL.Pixel.rng(99), pts = [];
+        let x = 0, y = 60;
+        while (x < 900) { pts.push([Math.round(x), Math.round(y)]); x += 10 + rr() * 22; y = PL.U.clamp(y + (rr() - 0.5) * 34, 14, 106); }
+        pts.push([900, 60]);
+        for (const [w, c] of [[5, '#3a1a5a'], [3, '#9a50e8'], [1, '#f4e0ff']]) for (let i = 0; i + 1 < pts.length; i++) rb.line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], c, w);
+        T.riftImg = rb.toCanvas();
+      }
+      const off = -Math.round(camX * 0.04) % 900;
+      for (let x = off - 900; x < PL.VIEW_W + 900; x += 900) ctx.drawImage(T.riftImg, x, top + 20);
+    }
     lay(T.far, 0.2, gy - 22);
     haze(gy - 80, 70, T.style === 'mist' ? 0.55 : 0.3);
     lay(T.mid, 0.5, gy - 4);

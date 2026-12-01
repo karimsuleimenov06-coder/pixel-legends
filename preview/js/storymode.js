@@ -111,6 +111,54 @@ PL.StoryArt = (function () {
       b.rect(0, 1, 12, 5, '#e8e0c8'); b.rect(0, 1, 12, 1, '#fff8e8'); b.rect(2, 3, 8, 1, '#5a5a7a');
       b.outline(-0.6); return b.toCanvas();
     }),
+    pepper: make('pepper', () => {
+      const b = B(12, 12);
+      b.rect(5, 4, 1, 8, '#4a7a4a'); b.rect(3, 8, 2, 1, '#4a7a4a'); b.rect(7, 6, 2, 1, '#4a7a4a');
+      for (const [x, y] of [[2, 4], [8, 2], [5, 0]]) { b.rect(x, y, 2, 4, '#3a6ad0'); b.put(x, y, '#8ab0ff'); }
+      b.outline(-0.6); return b.toCanvas();
+    }),
+    cage: make('cage', () => {
+      const b = B(30, 36);
+      b.rect(0, 0, 30, 3, '#a8843a'); b.rect(0, 33, 30, 3, '#a8843a');
+      for (let x = 1; x < 30; x += 4) b.rect(x, 3, 1, 30, '#c8a050');
+      b.rect(9, 18, 12, 12, '#1a0e28'); b.put(12, 22, '#d04aff'); b.put(17, 22, '#d04aff');
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    desk: make('desk', () => {
+      const b = B(36, 20);
+      b.rect(0, 6, 36, 3, '#6a4428'); b.rect(2, 9, 3, 11, '#5a3a22'); b.rect(31, 9, 3, 11, '#5a3a22');
+      b.rect(4, 2, 10, 4, '#e8e0c8'); b.rect(16, 3, 8, 3, '#d8d0b8'); b.rect(26, 0, 4, 6, '#3a4a7a'); b.put(27, 0, '#e0b040');
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    lens: make('lens', () => {
+      const b = B(7, 5);
+      b.rect(1, 0, 5, 5, '#c8a040'); b.rect(2, 1, 3, 3, '#d8f0ff'); b.put(3, 1, '#ffffff'); b.put(4, 3, '#8aa0b0');
+      b.outline(-0.6); return b.toCanvas();
+    }),
+    rec_crystal: make('rec_crystal', () => {
+      const b = B(14, 26);
+      b.rect(3, 18, 8, 8, '#a8843a'); b.rect(3, 18, 8, 2, '#e0c070');
+      b.polygon([[7, 0], [11, 8], [9, 18], [5, 18], [3, 8]], '#4ab8e8'); b.polygon([[7, 0], [7, 18], [5, 18], [3, 8]], '#9ae4ff');
+      b.outline(-0.6); return b.toCanvas();
+    }),
+    hawk: make('hawk', () => {
+      const b = B(16, 52);
+      b.rect(6, 12, 4, 40, '#9aa0a8'); b.rect(6, 12, 1, 40, '#c0c6ce'); b.rect(4, 10, 8, 3, '#b8c0cc');
+      b.rect(5, 2, 7, 8, '#8a5a30'); b.rect(6, 3, 4, 3, '#c89a60'); b.rect(10, 1, 3, 3, '#6a4428'); b.put(12, 2, '#f0c040'); b.put(11, 1, '#1a1a1a');
+      b.rect(3, 4, 3, 6, '#6a4428'); b.line(2, 5, 14, 8, '#d8d0c0', 1);
+      b.outline(-0.6); return b.toCanvas();
+    }),
+    telescope: make('telescope', () => {
+      const b = B(40, 46);
+      b.line(8, 44, 20, 26, '#5a3a22', 2); b.line(32, 44, 20, 26, '#5a3a22', 2); b.line(20, 44, 20, 26, '#5a3a22', 2);
+      b.line(6, 30, 36, 6, '#c8902a', 5); b.line(6, 29, 36, 5, '#ffd870', 1); b.rect(33, 2, 5, 7, '#a8742a');
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    stone_small: make('stone_small', () => {
+      const b = B(16, 7);
+      for (let y = 0; y < 7; y++) for (let x = 0; x < 16; x++) { const nx = (x - 8) / 8, ny = (y - 7) / 7; if (nx * nx + ny * ny > 1) continue; b.put(x, y, nx < -0.2 ? '#9aa0a8' : '#7a7e86'); }
+      b.outline(-0.6); return b.toCanvas();
+    }),
     door: make('door', () => {
       const b = B(20, 34);
       b.rect(0, 0, 20, 34, '#4a3020'); b.rect(2, 2, 16, 32, '#7a5434');

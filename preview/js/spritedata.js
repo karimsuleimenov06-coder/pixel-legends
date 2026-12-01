@@ -422,6 +422,13 @@ window.PL = window.PL || {};
       pal: Object.assign({ H: '#4a3020', h: '#2a1a10', Y: '#6a4830', C: '#7a5a34', O: '#ffd04a', A: '#6a5a44', a: '#463a2a', L: '#84725a', B: '#3a2a1a', b: '#2a1a10', G: '#a8a8b0' }, SKIN, { S: '#c8a080', s: '#9a7458' }),
       limbs: limbs('#6a5a44', '#c8a080', '#4a3e30', '#2a1a10')
     },
+    // Vale's Mechanical Guardian (2.1 mini-boss): a brass-and-steel construct with blue rift-light in its seams
+    vale_guardian: {
+      head: HEAD_GOLEM, torso: TORSO_ROCK, armThick: 6, legThick: 6, hipSpread: 4, armLen: 9, pixelScale: 2,
+      glow: { r: 60, i: 0.22 },
+      pal: { A: '#a8843a', a: '#5e4a20', L: '#e0c070', R: '#6ad9ff', E: '#c8f4ff' },
+      limbs: limbs('#8a8e98', '#5e626a', '#6a6e78', '#4a4e56')
+    },
     forest_wolf: {
       kind: 'quad', body: WOLF_BODY, head: WOLF_HEAD, headOpen: WOLF_HEAD_OPEN, hitW: 26,
       pal: { A: '#7a7670', a: '#4e4a46', L: '#a8a49c', E: '#ffc83a', T: '#f0ece0', d: '#1e1c1a' }
