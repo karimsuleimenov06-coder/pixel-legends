@@ -407,6 +407,21 @@ window.PL = window.PL || {};
       pal: Object.assign({ H: '#e0b040', h: '#a87a20', Y: '#f8d870', A: '#3a6ab0', a: '#24447a', L: '#5a8ad0', B: '#8a5a30', b: '#5a3a1e', G: '#c8a040' }, SKIN),
       limbs: limbs('#3a6ab0', '#e6c29a', '#6a5a3a', '#4a3020')
     },
+    // Edgar Vale: tall and thin, grey hair, lens glasses, dark-blue travel cloak with brass clasps, a brass surveyor's rod
+    vale: {
+      head: HEAD_BARE, headOver: [{ dx: 6, dy: 7, rows: ['GqGqG', '.GkG.'] }], torso: TORSO_ROBE, torsoAbove: 12, weapon: 'staff', legScale: 1.12,
+      weaponPal: { B: '#c8a040', W: '#ffe9a0', g: '#8a6a20', H: '#c8a040', h: '#8a6a20' },
+      back: { type: 'cape', color: '#1a2448', len: 9 },
+      pal: Object.assign({ H: '#b8b8c0', h: '#888890', Y: '#d8d8e0', A: '#24305e', a: '#141c3e', L: '#34447a', B: '#1a2448', G: '#d8a83a', k: '#2a2a2a', q: '#d8f0ff' }, SKIN, { S: '#e0c4a4', s: '#b49474', E: '#2a3a5a' }),
+      limbs: limbs('#24305e', '#e0c4a4', '#1a1e34', '#2a1a10')
+    },
+    bram: {
+      head: HEAD_BARE, headOver: [{ dx: 1, dy: 0, rows: ['..CCCCCC..', '.CCCCCCCCO', 'CCCCCCCCCO'] }, { dx: 5, dy: 8, rows: ['hHHHHh', '.hHHh.'] }], torso: TORSO_LEATHER, weapon: 'axe',
+      legThick: 4, armThick: 4,
+      weaponPal: { M: '#8a8e98', W: '#c8ccd4', m: '#5a5e68' },
+      pal: Object.assign({ H: '#4a3020', h: '#2a1a10', Y: '#6a4830', C: '#7a5a34', O: '#ffd04a', A: '#6a5a44', a: '#463a2a', L: '#84725a', B: '#3a2a1a', b: '#2a1a10', G: '#a8a8b0' }, SKIN, { S: '#c8a080', s: '#9a7458' }),
+      limbs: limbs('#6a5a44', '#c8a080', '#4a3e30', '#2a1a10')
+    },
     forest_wolf: {
       kind: 'quad', body: WOLF_BODY, head: WOLF_HEAD, headOpen: WOLF_HEAD_OPEN, hitW: 26,
       pal: { A: '#7a7670', a: '#4e4a46', L: '#a8a49c', E: '#ffc83a', T: '#f0ece0', d: '#1e1c1a' }

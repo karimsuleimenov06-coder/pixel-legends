@@ -59,6 +59,58 @@ PL.StoryArt = (function () {
       b.rect(2, 4, 10, 18, '#8d929a'); b.rect(3, 2, 8, 2, '#9aa0a8'); b.rect(4, 8, 6, 1, '#4a4e58'); b.rect(4, 11, 4, 1, '#4a4e58'); b.rect(4, 14, 5, 1, '#4a4e58');
       b.outline(-0.7); return b.toCanvas();
     }),
+    ore: make('ore', () => {
+      const b = B(16, 10);
+      for (let y = 0; y < 10; y++) for (let x = 0; x < 16; x++) { const nx = (x - 8) / 8, ny = (y - 10) / 10; if (nx * nx + ny * ny > 1) continue; b.put(x, y, nx < -0.3 ? '#8a6a5a' : '#5e4a40'); }
+      for (const [x, y] of [[5, 5], [9, 4], [11, 7], [6, 8]]) { b.put(x, y, '#ff7a2a'); b.put(x + 1, y, '#ffd04a'); }
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    lantern_off: make('lantern_off', () => {
+      const b = B(12, 40);
+      b.rect(5, 0, 2, 22, '#4a4e56'); b.rect(2, 22, 8, 2, '#3a3e46');
+      b.rect(2, 24, 8, 10, '#5a4a3a'); b.rect(3, 25, 6, 8, '#2a2a30'); b.rect(2, 34, 8, 2, '#3a3e46');
+      b.outline(-0.6); return b.toCanvas();
+    }),
+    lantern_on: make('lantern_on', () => {
+      const b = B(12, 40);
+      b.rect(5, 0, 2, 22, '#4a4e56'); b.rect(2, 22, 8, 2, '#3a3e46');
+      b.rect(2, 24, 8, 10, '#5a4a3a'); b.rect(3, 25, 6, 8, '#ffd08a'); b.rect(5, 27, 2, 4, '#fff6c8'); b.rect(2, 34, 8, 2, '#3a3e46');
+      b.outline(-0.6); return b.toCanvas();
+    }),
+    tomb: make('tomb', () => {
+      const b = B(40, 16);
+      b.rect(0, 4, 40, 12, '#6a6674'); b.rect(0, 4, 40, 2, '#8a8694'); b.rect(2, 0, 34, 5, '#7a7684'); b.rect(2, 0, 34, 1, '#9a96a4');
+      b.rect(14, 8, 12, 1, '#3a3646'); b.rect(12, 11, 16, 1, '#3a3646');
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    helmet: make('helmet', () => {
+      const b = B(14, 10);
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 14; x++) { const nx = (x - 7) / 7, ny = (y - 8) / 8; if (nx * nx + ny * ny > 1) continue; b.put(x, y, nx < -0.3 ? '#c8ccd4' : '#8a8e98'); }
+      b.rect(0, 8, 14, 2, '#6a6e78'); b.rect(9, 3, 2, 2, '#4a4e56');
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    clasp: make('clasp', () => {
+      const b = B(8, 5);
+      b.rect(0, 1, 8, 3, '#c8902a'); b.rect(1, 1, 6, 1, '#ffd870'); b.put(3, 2, '#6a4a10'); b.put(4, 2, '#6a4a10');
+      b.outline(-0.6); return b.toCanvas();
+    }),
+    urn: make('urn', () => {
+      const b = B(14, 20);
+      for (let y = 0; y < 20; y++) { const w = y < 3 ? 4 : y < 6 ? 3 : Math.round(6 - Math.abs(y - 12) * 0.35); for (let x = 7 - w; x < 7 + w; x++) b.put(x, y, x < 6 ? '#8a7a6a' : '#6a5a4c'); }
+      b.rect(3, 9, 8, 1, '#4a3e34');
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    tablets: make('tablets', () => {
+      const b = B(30, 24);
+      b.rect(0, 14, 30, 10, '#4a4654'); b.rect(0, 14, 30, 2, '#6a6674');
+      for (const [x, h] of [[3, 12], [12, 14], [21, 11]]) { b.rect(x, 14 - h, 7, h, '#8a8694'); b.rect(x, 14 - h, 7, 1, '#aaa6b4'); for (let y = 16 - h; y < 13; y += 2) b.rect(x + 1, y, 5, 1, '#4a4654'); }
+      b.outline(-0.7); return b.toCanvas();
+    }),
+    page: make('page', () => {
+      const b = B(12, 6);
+      b.rect(0, 1, 12, 5, '#e8e0c8'); b.rect(0, 1, 12, 1, '#fff8e8'); b.rect(2, 3, 8, 1, '#5a5a7a');
+      b.outline(-0.6); return b.toCanvas();
+    }),
     door: make('door', () => {
       const b = B(20, 34);
       b.rect(0, 0, 20, 34, '#4a3020'); b.rect(2, 2, 16, 32, '#7a5434');
@@ -81,6 +133,9 @@ PL.StoryMode = class StoryMode {
     this.deathT = 0;
     this.target = null;        // what the hero would interact with right now
     this.scenes = this.makeScenes();
+    // scenes of later chapters live in the data files and receive the mode as their argument
+    for (const k in PL.StoryData.SCENES || {}) this.scenes[k] = () => PL.StoryData.SCENES[k](this);
+    this.pendingAfter = null;
   }
 
   get d() { return PL.StorySave.data; }
@@ -121,11 +176,14 @@ PL.StoryMode = class StoryMode {
     if (!enc) return;
     this.encounter = null;
     this.d.flags['enc_' + enc.id] = 1;
-    if (enc.boss === 'pack_leader') {
-      this.d.flags.pack_leader = 1;
-      PL.Quests.giveKeepsake('pack_claw');
-    }
-    PL.UI.showToast(enc.boss ? 'Вожак повержен!' : 'Путь свободен');
+    if (enc.boss) {
+      const bd = PL.StoryData.BOSSES[enc.boss];
+      this.d.flags['boss_' + enc.boss] = 1;
+      if (enc.boss === 'pack_leader') this.d.flags.pack_leader = 1;
+      if (bd.keepsake) PL.Quests.giveKeepsake(bd.keepsake);
+      PL.UI.showToast(`${bd.def.name}: победа!`);
+    } else PL.UI.showToast('Путь свободен');
+    if (enc.after && this.scenes[enc.after]) this.pendingAfter = { name: enc.after, t: 1.2 };
     this.d.checkpoint = { id: this.locId, x: Math.round(this.game.player.x) };
     PL.StorySave.persist();
     PL.Quests.checkAll();
@@ -166,6 +224,11 @@ PL.StoryMode = class StoryMode {
     PL.Input.interactNear = !!this.target;
     if (PL.StoryUI) PL.StoryUI.setTalk(this.target ? this.target.label : null);
     if (this.busy) return;
+    if (this.pendingAfter) {
+      this.pendingAfter.t -= dt;
+      if (this.pendingAfter.t <= 0) { const n = this.pendingAfter.name; this.pendingAfter = null; this.run(() => this.scenes[n]()); }
+      return;
+    }
 
     if (PL.Input.keyJustPressed('pause')) { PL.StoryUI.openPause(); return; }
     if (PL.Input.keyJustPressed('journal')) { PL.StoryUI.openJournal(false); return; }
@@ -196,6 +259,7 @@ PL.StoryMode = class StoryMode {
       if (!ex) return;
       if (this.encounter) { this.hint('Сначала разберись с врагами!'); return; }
       if (ex.blocked) { this.hint(ex.blocked); return; }
+      if (ex.cond && !ex.cond(this)) { this.hint(ex.closed || 'Туда пока не пройти.'); return; }
       this.run(() => this.goTo(ex.to, ex.x));
     }
   }
@@ -260,16 +324,18 @@ PL.StoryMode = class StoryMode {
   // ---------------- encounters ----------------
   startEncounter(enc) {
     const spawn = () => {
-      const mult = { hp: 0.85, dmg: 0.8 }; // a level-1 hero alone against a pack
+      const mult = enc.mult || { hp: 0.85, dmg: 0.8 }; // one hero alone against a group
       if (enc.boss) {
-        const b = PL.createBoss(PL.StoryData.PACK_LEADER, enc.bossX);
+        const bd = PL.StoryData.BOSSES[enc.boss];
+        const b = PL.createBoss(bd.def, enc.bossX, bd.mult);
         this.game.enemies = [b];
         this.game.setEnemyFocus(b);
         this.game.announceBoss(b.name);
       } else {
         this.game.enemies = enc.foes.map(([fid, fx]) => PL.createEnemy(PL.StoryData.foe(fid), fx, mult));
-        for (const e of this.game.enemies) PL.Particles.spawnDust(e.x, e.y, 1);
-        PL.UI.showToast('Волки!');
+        // walkers come out of the fog/dark on the ground (no drop from the sky); flyers keep their own height
+        for (const e of this.game.enemies) { if (!e.cfg.flies) { e.y = PL.World.groundY; e.onGround = true; } PL.Particles.spawnDust(e.x, PL.World.groundY, 1); }
+        PL.UI.showToast(enc.title || 'Враги!');
         PL.Audio.setMusicIntensity(2);
       }
     };
@@ -352,9 +418,9 @@ PL.StoryMode = class StoryMode {
     PL.Quests.checkAll();
   }
 
-  async readStone(id) {
+  async readStone(id, text) {
     const N = PL.StoryData.N;
-    const lines = [N('Старый камень, наполовину ушедший в землю. На нём выбиты знаки: круг, трещина через него и семь точек вокруг.')];
+    const lines = [N(text || 'Старый камень, наполовину ушедший в землю. На нём выбиты знаки: круг, трещина через него и семь точек вокруг.')];
     if (PL.Quests.isActive('s_legends')) {
       lines.push(N('Ты аккуратно переписываешь знаки угольком на бумагу Илвы.'));
       await this.say(lines);
@@ -365,6 +431,32 @@ PL.StoryMode = class StoryMode {
       lines.push(N('Прочесть их не получается. Может, в деревне найдётся тот, кто в этом разбирается.'));
       await this.say(lines);
     }
+  }
+
+  async lightLantern(id) {
+    const N = PL.StoryData.N;
+    if (!PL.Quests.isActive('s_lanterns')) { await this.say([N('Старый шахтёрский фонарь на крюке. Масло есть, огня нет. Зачем его зажигать — пока непонятно.')]); return; }
+    this.d.flags['lit_' + id] = 1;
+    PL.Quests.addItem('lantern', 1);
+    const o = this.objects.find(x => x.id === id);
+    if (o) PL.Particles.spawnBurst(o.x, o.y - 30, '#ffd08a', 12, 80);
+    PL.Audio.sfx.magic();
+    PL.UI.showToast(`Сигнальный фонарь: ${Math.min(3, this.d.items.quest.lantern || 0)}/3`);
+  }
+
+  async readTomb() {
+    const N = PL.StoryData.N;
+    await this.say([N('Каменное надгробие, на нём высечено: «ИВАР ИЗ КРАСНОГО ПЕРЕВАЛА. ДЕРЖАЛ СТРОЙ ДО КОНЦА».'),
+      N(PL.Quests.isActive('s_comrade') && !this.flag('got_ivar_helmet') ? 'Крышка сдвинута. Рядом на полу валяется помятый солдатский шлем.' : 'Плита лежит ровно. Кто-то поправил её — бережно, как поправляют одеяло.')]);
+  }
+
+  async readDiary(pid) {
+    const s = this.d.secrets, page = PL.StoryData.DIARY[pid];
+    if (!s.diaryPages.includes(pid)) s.diaryPages.push(pid);
+    PL.StorySave.persist();
+    PL.Audio.sfx.pickup();
+    await this.say([PL.StoryData.N(`Листок, исписанный аккуратным почерком картографа. «${page.title}».`)].concat(page.text.map(t => ({ who: 'vale', text: t }))));
+    PL.UI.showToast(`Страница дневника Вэйла: ${s.diaryPages.length}/${PL.StoryData.DIARY_TOTAL}`);
   }
 
   switchClass(id) {
@@ -540,6 +632,7 @@ PL.StoryMode = class StoryMode {
     for (const o of this.objects) {
       if (o.cond && !o.cond(this)) continue;
       if (o.art || o.glint) o.render(ctx, camX);
+      if (o.glow) PL.Lighting.add(o.x, PL.World.groundY - (o.glowY || 20), o.glowR || 70, 0.85, true, o.glowColor);
     }
     for (const n of this.npcs) n.render(ctx, camX, this.target && this.target.npc === n ? null : this.npcMarker(n.id));
     const t = this.target;

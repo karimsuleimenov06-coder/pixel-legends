@@ -23,7 +23,16 @@ PL.Outdoor = (function () {
     village: { sky: ['#78a8d8', '#82b0dc', '#8cb8e0', '#96c0e4', '#a2c8e8', '#aed0ec', '#bad8ef', '#c6e0f2'], haze: '#d2e4ee',
       far: { leaf: '#7f9fb0', dark: '#7696a8', light: '#88a8b9' }, mid: { leaf: '#55805a', dark: '#486e4e', light: '#62906a' },
       near: { leaf: '#3f6e3c', dark: '#315a30', light: '#55884c', trunk: '#5a4230', trunkD: '#3a2a1e' },
-      grass: ['#6aa04a', '#5a8a3e', '#4a7434'], dirt: ['#9a7a50', '#7e6240'], road: true, flowers: true }
+      grass: ['#6aa04a', '#5a8a3e', '#4a7434'], dirt: ['#9a7a50', '#7e6240'], road: true, flowers: true },
+    // 2.1 part 2: an evening road to the Old Crypt, and the quarry in front of the Fire Mines
+    dusk: { sky: ['#2a2240', '#382a4e', '#4a3258', '#5e3a5e', '#7a465e', '#965460', '#b0645e', '#c47a5e'], haze: '#6a4a60',
+      far: { leaf: '#3e3048', dark: '#362a40', light: '#463852' }, mid: { leaf: '#2e2a36', dark: '#26222e', light: '#36323e' },
+      near: { leaf: '#263228', dark: '#1c261e', light: '#324034', trunk: '#3a2c24', trunkD: '#241a14' },
+      grass: ['#3e4a34', '#323c2a', '#283020'], dirt: ['#4a3e34', '#3a3028'], road: true },
+    quarry: { sky: ['#8a9cb0', '#94a4b6', '#9eacbc', '#a8b4c2', '#b4bcc6', '#c0c4c8', '#cacac6', '#d2cec4'], haze: '#c8c2b8',
+      far: { leaf: '#8a8a88', dark: '#7e7e7e', light: '#969694' }, mid: { leaf: '#5e6a58', dark: '#525c4e', light: '#6a7664' },
+      near: { leaf: '#3e5a3a', dark: '#30482e', light: '#4e6e48', trunk: '#5a4230', trunkD: '#3a2a1e' },
+      grass: ['#7a8a58', '#68784a', '#56643e'], dirt: ['#8a7a64', '#6e604e'], road: true, rocky: true }
   };
 
   // ---------------- trees ----------------
@@ -215,7 +224,7 @@ PL.Outdoor = (function () {
     const dyn = [];
 
     // big trees behind the play area (fewer in the village and meadows)
-    const density = th.style === 'mist' ? 1 : th.style === 'storm' ? 0.8 : 0.35;
+    const density = th.style === 'mist' ? 1 : th.style === 'storm' ? 0.8 : th.style === 'dusk' ? 0.45 : th.style === 'quarry' ? 0.2 : 0.35;
     for (let x = LX0 + 10; x < world.width - LX0; x += (60 + r() * 70) / density) {
       if (o.clearings && o.clearings.some(([a, b]) => x > a && x < b)) continue;
       const th2 = Math.round(110 + r() * 110);
@@ -226,13 +235,17 @@ PL.Outdoor = (function () {
     const doors = {};
     for (const bld of o.buildings || []) {
       if (bld.kind === 'windmill') { const m = windmill(); put(m, bld.x - 38, gy - m.height + 2); continue; }
+      if (bld.kind === 'crypt') { const m = mausoleum(); put(m, bld.x - m.width / 2, gy - m.height + 1); continue; }
+      if (bld.kind === 'mine') { const m = mineEntrance(); put(m, bld.x - m.width / 2, gy - m.height + 1); continue; }
       const hs = house(bld.kind, r);
       put(hs.img, bld.x - hs.doorX, gy - hs.img.height + 1);
       doors[bld.kind] = bld.x;
     }
     for (const p of o.props || []) {
-      const img = p.kind === 'fence' ? fence(p.len || 60) : p.kind === 'well' ? well() : p.kind === 'stall' ? stall() : p.kind === 'bush' ? bush(r) : p.kind === 'stone' ? stone(r, th.style === 'mist') : null;
+      const img = p.kind === 'fence' ? fence(p.len || 60) : p.kind === 'well' ? well() : p.kind === 'stall' ? stall() : p.kind === 'bush' ? bush(r) : p.kind === 'stone' ? stone(r, th.style === 'mist')
+        : p.kind === 'grave' ? grave(r) : p.kind === 'deadtree' ? deadTree(r) : p.kind === 'minecart' ? mineCart() : p.kind === 'rocks' ? rockPile(r) : p.kind === 'torch' ? torchPost() : null;
       if (img) put(img, p.x - img.width / 2, gy - img.height + 1);
+      if (p.kind === 'torch') dyn.push({ type: 'torch', x: p.x - 3, y: gy - 38 });
       if (p.kind === 'campfire') { put(campfire(), p.x - 13, gy - 8); dyn.push({ type: 'campfire', x: p.x, y: gy - 9 }); }
     }
     if (!o.noBushes) for (let x = 40 + r() * 80; x < world.width - 40; x += 90 + r() * 160) { if (!(o.clearings || []).some(([a, b]) => x > a && x < b)) { const k = bush(r); put(k, x - k.width / 2, gy - k.height + 2); } }
@@ -246,6 +259,78 @@ PL.Outdoor = (function () {
       mid: strip(560, 150, Object.assign({ trunk: S.mid.dark }, S.mid), 57 + th.style.length, 60, 130, 22, th.style === 'mist' ? 0.35 : 0.6),
       sky: null, skyKey: '', flash: 0
     };
+  }
+
+  // ---- part 2 art: graveyard, mausoleum, mine entrance, quarry props ----
+  function grave(r) {
+    const tall = r() < 0.5, w = tall ? 12 : 14, h = tall ? 20 : 14, b = new (Buf())(w + 2, h + 2);
+    if (r() < 0.25) { b.rect(5, 2, 3, h, '#7a7e86'); b.rect(1, 6, 11, 3, '#7a7e86'); b.rect(5, 2, 1, h, '#9aa0a8'); } // cross
+    else {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nx = (x - w / 2) / (w / 2), ny = y < 5 ? (5 - y) / 5 : 0; if (nx * nx + ny * ny > 1) continue; b.put(x + 1, y + 2, nx < -0.3 ? '#9aa0a8' : nx > 0.5 ? '#5e626a' : '#7a7e86'); }
+      b.rect(4, 8, w - 6, 1, '#4a4e56'); b.rect(5, 11, w - 8, 1, '#4a4e56');
+    }
+    b.put(2, h + 1, '#3e4a34'); b.put(w - 1, h + 1, '#3e4a34');
+    b.outline(-0.7); return b.toCanvas();
+  }
+  function deadTree(r) {
+    const h = 70 + Math.floor(r() * 50), b = new (Buf())(60, h), cx = 30;
+    b.rect(cx - 2, 20, 4, h - 20, '#3a2e28'); b.rect(cx - 2, 20, 1, h - 20, '#4e3e34');
+    const branch = (x, y, len, dir, depth) => {
+      const ex = x + dir * len * 0.8, ey = y - len * 0.6;
+      b.line(x, y, ex, ey, '#3a2e28', depth > 1 ? 2 : 1);
+      if (depth > 0) { branch(ex, ey, len * 0.6, dir, depth - 1); branch(ex, ey, len * 0.5, -dir, depth - 1); }
+    };
+    branch(cx, 40, 18, -1, 2); branch(cx, 30, 16, 1, 2); branch(cx, 22, 12, -1, 1);
+    b.outline(-0.6); return b.toCanvas();
+  }
+  function mausoleum() {
+    const W = 104, H = 96, b = new (Buf())(W, H);
+    for (let y = 30; y < H; y++) for (let x = 8; x < W - 8; x++) {
+      const row = Math.floor(y / 6), off = row % 2 ? 5 : 0;
+      b.put(x, y, (y % 6 === 5 || (x + off) % 11 === 10) ? '#3e3a46' : PL.U.hashNoise(x, y, 4) > 0.85 ? '#7a7684' : '#625e6e');
+    }
+    b.polygon([[0, 32], [W / 2, 2], [W, 32]], '#4e4a5a'); b.line(0, 32, W / 2, 2, '#6e6a7a', 2);
+    for (const px of [16, W - 24]) { b.rect(px, 34, 8, H - 34, '#7a7684'); b.rect(px, 34, 2, H - 34, '#9a96a4'); b.rect(px - 2, 32, 12, 3, '#8a8694'); }
+    b.rect(W / 2 - 14, H - 44, 28, 44, '#1a1620'); b.rect(W / 2 - 16, H - 46, 32, 3, '#8a8694');
+    b.rect(W / 2 - 1, H - 44, 2, 44, '#0e0c12');
+    b.rect(W / 2 - 6, 12, 12, 12, '#3a3646'); b.put(W / 2 - 2, 16, '#c8d0ff'); b.put(W / 2 + 1, 16, '#c8d0ff'); // skull relief eyes
+    b.outline(-0.75); return b.toCanvas();
+  }
+  function mineEntrance() {
+    const W = 110, H = 90, b = new (Buf())(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const nx = (x - W / 2) / (W / 2), ny = (H - y) / H;
+      if (nx * nx * 0.9 + (1 - ny) * 0 > 1 || ny > 1 - Math.abs(nx) * 0.35) continue;
+      b.put(x, y, PL.U.hashNoise(x >> 1, y >> 1, 3) > 0.7 ? '#8a7e70' : nx < -0.2 ? '#7a6e62' : '#6a5e54');
+    }
+    b.rect(W / 2 - 22, H - 50, 44, 50, '#120c0a');
+    b.rect(W / 2 - 26, H - 54, 6, 54, '#7a5434'); b.rect(W / 2 + 20, H - 54, 6, 54, '#7a5434'); b.rect(W / 2 - 28, H - 58, 56, 6, '#8a6440');
+    b.rect(W / 2 - 26, H - 54, 2, 54, '#9a7450'); b.rect(W / 2 - 28, H - 58, 56, 1, '#a8845a');
+    b.outline(-0.75); return b.toCanvas();
+  }
+  function mineCart() {
+    const b = new (Buf())(30, 18);
+    b.polygon([[0, 2], [30, 2], [26, 13], [4, 13]], '#5e626a'); b.rect(2, 2, 26, 2, '#7a7e86');
+    for (let x = 4; x < 27; x += 4) b.rect(x, 5, 1, 7, '#4a4e56');
+    b.rect(5, 0, 6, 3, '#e07a2a'); b.rect(12, 0, 7, 2, '#8a6a4a'); b.rect(20, 0, 5, 3, '#e07a2a');
+    for (const cx of [8, 22]) { b.rect(cx - 3, 13, 6, 5, '#2e2e34'); b.put(cx, 15, '#8a8e96'); }
+    b.outline(-0.7); return b.toCanvas();
+  }
+  function rockPile(r) {
+    const b = new (Buf())(40, 20);
+    for (let i = 0; i < 6; i++) {
+      const cx = 6 + r() * 28, cy = 12 + r() * 6, rr = 4 + r() * 5;
+      for (let y = Math.floor(cy - rr); y < 20; y++) for (let x = Math.floor(cx - rr); x <= cx + rr; x++) {
+        const dx = (x - cx) / rr, dy = (y - cy) / rr; if (dx * dx + dy * dy > 1) continue;
+        b.put(x, y, dx < -0.3 && dy < 0 ? '#a49a8e' : dx > 0.4 ? '#6e665c' : '#8a8074');
+      }
+    }
+    b.outline(-0.65); return b.toCanvas();
+  }
+  function torchPost() {
+    const b = new (Buf())(8, 34);
+    b.rect(3, 6, 2, 28, '#5a3a22'); b.rect(1, 4, 6, 3, '#4a4e56');
+    b.outline(-0.6); return b.toCanvas();
   }
 
   function campfire() {

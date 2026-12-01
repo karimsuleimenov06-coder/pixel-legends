@@ -171,6 +171,11 @@ PL.StoryUI = (function () {
         else html += `<div class="ks"><div class="ks-name">???</div><div class="ks-desc">Ещё не найден.</div></div>`;
       }
       html += '</div>';
+      const pages = d.secrets.diaryPages || [];
+      if (pages.length) {
+        html += `<div class="j-sec">Страницы дневника Вэйла: ${pages.length}/${PL.StoryData.DIARY_TOTAL}</div>`;
+        for (const pid of pages) { const pg = PL.StoryData.DIARY[pid]; if (pg) html += `<div class="jq"><div class="jq-title">${esc(pg.title)}</div><div class="jq-desc">${pg.text.map(esc).join('<br>')}</div></div>`; }
+      }
     } else {
       const E = PL.StoryData.ENDINGS;
       html += `<div class="j-sec">Концовки: ${d.endings.length}/${E.length}</div>`;
