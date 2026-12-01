@@ -47,7 +47,7 @@ PL.Pickups = (function () {
 
   function collect(p, player) {
     if (p.kind === 'heart') {
-      const amt = Math.max(10, Math.round(player.maxHp * 0.1));
+      const amt = Math.max(10, Math.round(player.maxHp * 0.1 * (PL.StoryBonuses ? PL.StoryBonuses.healMult() : 1)));
       const before = player.hp;
       player.hp = Math.min(player.maxHp, player.hp + amt);
       PL.Particles.spawnFloatText(player.x, player.y - player.h - 8, '+' + Math.round(player.hp - before || amt), '#ff7088');

@@ -19,6 +19,15 @@ const T = {
 const THEMES = {
   // 2.0: outdoor winter forest, only used for the Ancient White Bear (built by taiga.js)
   taiga: { outdoor: true, ambient: 1.0, tint: [0.95, 0.99, 1.08], fx: 'snowfall', fxColor: '#ffffff' },
+  // 2.1 story campaign: outdoor places built by outdoor.js, and a homely interior for the village houses
+  story_storm: { outdoor: 'story', style: 'storm', ambient: 0.42, tint: [0.85, 0.92, 1.15], fx: 'rain', fxColor: '#9ab0d0' },
+  story_mist: { outdoor: 'story', style: 'mist', ambient: 0.78, tint: [0.95, 1.02, 1.0], fx: 'spores', fxColor: '#e0ecd8', fog: true },
+  story_meadow: { outdoor: 'story', style: 'meadow', ambient: 1.0, tint: [1.02, 1.0, 0.96], fx: 'spores', fxColor: '#fff6c0' },
+  story_dusk: { outdoor: 'story', style: 'dusk', ambient: 0.62, tint: [1.05, 0.88, 1.08], fx: 'wisps', fxColor: '#a8c0ff' },
+  story_void: { outdoor: 'story', style: 'void', ambient: 0.5, tint: [1.0, 0.82, 1.3], fx: 'sparks', fxColor: '#d04aff' },
+  story_peaks: { outdoor: 'story', style: 'peaks', ambient: 1.05, tint: [0.98, 1.0, 1.08], fx: 'snowfall', fxColor: '#ffffff' },
+  story_quarry: { outdoor: 'story', style: 'quarry', ambient: 0.95, tint: [1.04, 0.98, 0.94], fx: 'ash', fxColor: '#b8aea4' },
+  story_village: { outdoor: 'story', style: 'village', ambient: 1.0, tint: [1.03, 1.0, 0.95], fx: 'spores', fxColor: '#fff6c0' },
   arena: {
     wall: ['brick', T.hallWall], wainscot: ['vplanks', T.hallWood], floorTop: ['planks', T.floorPlank], floor: ['brick', T.redBrick],
     ceiling: ['planks', T.ceilWood], side: ['bigBrick', T.greyStone], sky: SKY_SNOW, snow: true, ambient: 0.66, tint: [1.0, 0.95, 1.1],
@@ -58,6 +67,11 @@ const THEMES = {
     floor: ['brick', { base: '#6a6678', light: '#7a7688', dark: '#5e5a6c', mortar: '#3a3646' }],
     ceiling: ['planks', T.ceilWood], side: ['bigBrick', T.greyStone],
     sky: SKY_STAINED, windowLight: '#c898ff', ambient: 0.5, tint: [1.0, 0.92, 1.2], banners: ['#6a2a8a', '#a8902a'], emblems: ['crown', 'star'], modules: ['window', 'trophy', 'storage', 'window', 'shelf'], clutter: ['pot', 'gold', 'crate'], webs: 0.35
+  },
+  interior: {
+    wall: ['brick', T.hallWall], wainscot: ['vplanks', T.hallWood], floorTop: ['planks', T.floorPlank], floor: ['brick', T.redBrick],
+    ceiling: ['planks', T.ceilWood], side: ['bigBrick', T.greyStone], sky: SKY_FOREST, ambient: 0.72, tint: [1.08, 0.98, 0.9],
+    banners: ['#a83a3a', '#3a8a3a'], emblems: ['star', 'crown'], modules: ['window', 'shelf', 'storage', 'window'], clutter: ['pot', 'crate', 'pot'], webs: 0.1
   },
   forest: {
     wall: ['vplanks', { base: '#7a5432', gap: '#4a3018' }], wainscot: null,
@@ -105,9 +119,10 @@ PL.World = {
   // Screen-space y offset that puts the floor surface 3 tiles above the bottom edge.
   offsetY() { return Math.round(PL.VIEW_H - 48 - this.groundY); },
 
-  setArena(theme, width) {
+  setArena(theme, width, opts) {
     this.theme = THEMES[theme] ? theme : 'arena';
     this.width = width || 1600;
+    this._opts = opts || {}; // story locations: buildings, props, decoration modules
     this.camera.reset();
     this._fx = [];
     this._build();
@@ -115,6 +130,7 @@ PL.World = {
 
   _build() {
     const th = THEMES[this.theme];
+    if (th.outdoor === 'story') { PL.Outdoor.build(this, th); return; }
     if (th.outdoor) { PL.Taiga.build(this); return; }
     const gy = this.groundY;
     const W = this.width - LX0 * 2, H = ABOVE + BELOW;
@@ -153,7 +169,8 @@ PL.World = {
     const UPPER = ['armory', 'statue', 'library', 'storage'];
     for (let i = 0; i < pillars.length - 1; i++) {
       const cx = (pillars[i] + pillars[i + 1]) / 2;
-      this._placeModule(g, th.modules[i % th.modules.length], cx, gy, beamY, ox, oy, th, rnd);
+      const mods = this._opts.modules || th.modules;
+      this._placeModule(g, mods[i % mods.length], cx, gy, beamY, ox, oy, th, rnd);
       this._placeUpper(g, UPPER[(i + this.theme.length) % UPPER.length], cx, beamY, upperBeamY, ox, oy, th, rnd);
       this._placeClutter(g, cx, gy, beamY, upperBeamY, ox, oy, th, rnd);
     }
@@ -361,7 +378,8 @@ PL.World = {
     this._time += dt || 1 / 60;
     const th = THEMES[this.theme];
     const t = this._time;
-    if (th.outdoor) PL.Taiga.renderBackdrop(ctx, camX, this);
+    if (th.outdoor === 'story') { PL.Outdoor.update(this, dt || 1 / 60); PL.Outdoor.renderBackdrop(ctx, camX, this); }
+    else if (th.outdoor) PL.Taiga.renderBackdrop(ctx, camX, this);
     if (this._layer) ctx.drawImage(this._layer, LX0 - camX, this.groundY - ABOVE);
     const fr = Math.floor(t * 9);
     for (const d of this._dyn) {
@@ -431,7 +449,13 @@ PL.World = {
     for (const want = th.outdoor ? 0 : PL.Quality.low ? 12 : 34; motes < want; motes++) {
       fx.push({ mote: true, x: PL.U.rand(x0, x1), y: PL.U.rand(top, this.groundY - 4), vx: PL.U.rand(-4, 4), vy: PL.U.rand(-3, 2), t: 0, life: PL.U.rand(4, 9), c: '#ffeccc', a: 0.35, s: 1, wob: 3 });
     }
-    if (th.fx === 'snowfall') {
+    if (th.fx === 'rain') {
+      // slanted rain: thin streaks falling fast with the wind
+      const n = Math.floor(dt * (PL.Quality.low ? 70 : 160) + Math.random());
+      for (let i = 0; i < n; i++) {
+        fx.push({ x: PL.U.rand(x0 - 40, x1 + 80), y: top - 4, vx: -60, vy: PL.U.rand(300, 380), t: 0, life: 3, c: Math.random() < 0.5 ? '#9ab0d0' : '#c8d6ec', a: 0.55, s: 1, h: 5, wob: 0 });
+      }
+    } else if (th.fx === 'snowfall') {
       // steady snowfall with a light wind from the right; big near flakes and small far ones
       const n = Math.random() < dt * (PL.Quality.low ? 18 : 45) ? 1 : 0;
       for (let i = 0; i < n; i++) {
@@ -452,10 +476,11 @@ PL.World = {
       const u = p.t / p.life;
       ctx.globalAlpha = p.a * Math.min(1, u * 5, (1 - u) * 3.3);
       ctx.fillStyle = p.c;
-      ctx.fillRect(Math.round(p.x - camX), Math.round(p.y), p.s, p.s);
+      ctx.fillRect(Math.round(p.x - camX), Math.round(p.y), p.s, p.h || p.s);
       return true;
     });
     ctx.globalAlpha = 1;
+    if (th.fog) PL.Outdoor.renderFog(ctx, camX, this);
   },
 
   renderVignette(ctx) {

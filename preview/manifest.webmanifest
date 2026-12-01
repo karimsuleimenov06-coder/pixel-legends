@@ -1,7 +1,7 @@
 {
-  "name": "Pixel Legends 2.1 (пробная)",
+  "name": "Pixel Legends",
   "short_name": "Pixel Legends",
-  "description": "Пиксельная Action RPG: эпичные битвы, 4 класса, 5 режимов, боссы.",
+  "description": "Пиксельная Action RPG: сюжетная кампания с шестью концовками, 9 классов, режимы боёв и боссы.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

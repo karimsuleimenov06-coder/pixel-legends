@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/style.css?v=2.0.2">
+<link rel="stylesheet" href="css/style.css?v=2.1.3">
 </head>
 <body>
 
@@ -27,13 +27,36 @@
     </div>
     <div class="menu-buttons">
       <button class="btn btn-primary" data-action="go-class-select">Начать игру</button>
+      <button class="btn btn-story" data-action="go-story">Сюжетная кампания</button>
       <button class="btn" data-action="go-stats">Статистика</button>
       <button class="btn" data-action="fullscreen" id="btn-fullscreen">На весь экран</button>
       <button class="btn" data-action="toggle-graphics" id="btn-graphics">Графика: авто</button>
       <div class="fs-hint hidden" id="fs-hint">На iPhone: «Поделиться» → «На экран Домой», затем запускай игру с иконки — она откроется на весь экран.</div>
     </div>
     <button class="btn-wipe" data-action="wipe-save">Сбросить прогресс</button>
-    <div class="version-tag">2.0v</div>
+    <div class="version-tag">2.1v</div>
+  </div>
+
+  <!-- ===================== STORY CAMPAIGN MENU (2.1) ===================== -->
+  <div id="screen-story" class="screen hidden">
+    <h2 class="screen-title">Сюжетная кампания</h2>
+    <div class="story-sub" id="story-save-info"></div>
+    <div class="menu-buttons">
+      <button class="btn btn-primary" data-action="story-new">Новая история</button>
+      <button class="btn" data-action="story-continue" id="btn-story-continue">Продолжить</button>
+      <button class="btn" data-action="go-menu">Назад</button>
+    </div>
+    <div class="story-endings" id="story-endings-count"></div>
+  </div>
+
+  <div id="screen-story-name" class="screen hidden">
+    <h2 class="screen-title">Как зовут героя?</h2>
+    <input id="story-name-input" class="name-input" type="text" maxlength="16" placeholder="Путник" autocomplete="off" spellcheck="false" enterkeyhint="done">
+    <div class="story-sub">Можно оставить пустым — тогда героя будут звать «Путник».</div>
+    <div class="screen-footer">
+      <button class="btn" data-action="go-story">Назад</button>
+      <button class="btn btn-primary" data-action="story-name-next">Далее</button>
+    </div>
   </div>
 
   <!-- ===================== CLASS SELECT ===================== -->
@@ -118,6 +141,7 @@
     </div>
 
     <div class="combo-counter hidden" id="combo-counter"></div>
+    <div class="quest-tracker hidden" id="quest-tracker"></div>
 
     <div class="ability-bar">
       <div class="ability-slot" id="ability-slot-q"><span class="ability-key">Q</span><div class="cooldown-mask"></div></div>
@@ -139,6 +163,7 @@
     <div class="tbtn" data-btn="dodge"><div class="cd"></div></div>
     <div class="tbtn" data-btn="q"><span class="tkey">Q</span><div class="cd"></div></div>
     <div class="tbtn" data-btn="e"><span class="tkey">E</span><div class="cd"></div></div>
+    <div class="tbtn tbtn-talk hidden" data-btn="talk"><span class="tlabel">Говорить</span></div>
   </div>
 
   <!-- ===================== PAUSE OVERLAY ===================== -->
@@ -146,7 +171,58 @@
     <h2 class="screen-title">Пауза</h2>
     <div class="menu-buttons">
       <button class="btn btn-primary" data-action="resume-game">Продолжить</button>
+      <button class="btn story-only" data-action="story-journal">Журнал</button>
+      <button class="btn story-only" data-action="story-map">Карта</button>
+      <button class="btn story-only" data-action="story-skilltree">Прокачка персонажа</button>
       <button class="btn" data-action="quit-to-menu">Выйти в меню</button>
+    </div>
+  </div>
+
+  <!-- ===================== STORY: JOURNAL / MAP / DEFEAT ===================== -->
+  <div id="screen-journal" class="screen overlay hidden">
+    <h2 class="screen-title">Журнал</h2>
+    <div class="journal-tabs">
+      <button class="btn tab" data-jtab="quests">Задания</button>
+      <button class="btn tab" data-jtab="keepsakes">Памятные предметы</button>
+      <button class="btn tab" data-jtab="endings">Концовки</button>
+    </div>
+    <div id="journal-body" class="journal-body"></div>
+    <div class="screen-footer"><button class="btn btn-primary" data-action="story-close-panel">Назад</button></div>
+  </div>
+
+  <div id="screen-map" class="screen overlay hidden">
+    <h2 class="screen-title">Карта Порубежья</h2>
+    <div id="map-body" class="map-body"></div>
+    <div id="map-info" class="map-info"></div>
+    <div class="screen-footer"><button class="btn btn-primary" data-action="story-close-panel">Назад</button></div>
+  </div>
+
+  <div id="screen-story-defeat" class="screen overlay hidden">
+    <h2 class="screen-title defeat-title">ПОРАЖЕНИЕ</h2>
+    <div class="result-body"><div class="r-row"><span>Силы оставили тебя... Но эта история ещё не окончена.</span></div></div>
+    <div class="menu-buttons">
+      <button class="btn btn-primary" data-action="story-respawn">С контрольной точки</button>
+      <button class="btn" data-action="quit-to-menu">Выйти в меню</button>
+    </div>
+  </div>
+
+  <div id="screen-ending" class="screen overlay hidden">
+    <div class="ending-kicker" id="ending-kicker">Концовка</div>
+    <h2 class="screen-title ending-title" id="ending-title"></h2>
+    <div class="ending-new hidden" id="ending-new">Новая концовка!</div>
+    <div class="story-endings" id="ending-count"></div>
+    <div class="story-sub" id="ending-hint"></div>
+    <div class="menu-buttons"><button class="btn btn-primary" data-action="story-ending-menu">В меню кампании</button></div>
+  </div>
+
+  <!-- ===================== STORY DIALOGUE BOX ===================== -->
+  <div id="dialogue" class="hidden">
+    <div id="dlg-portrait" class="dlg-portrait"></div>
+    <div class="dlg-main">
+      <div id="dlg-name" class="dlg-name"></div>
+      <div id="dlg-text" class="dlg-text"></div>
+      <div id="dlg-choices" class="dlg-choices"></div>
+      <div id="dlg-hint" class="dlg-hint hidden">▼</div>
     </div>
   </div>
 
@@ -191,31 +267,42 @@
   </div>
 </div>
 
-<script src="js/utils.js?v=2.0.2"></script>
-<script src="js/pixel.js?v=2.0.2"></script>
-<script src="js/quality.js?v=2.0.2"></script>
-<script src="js/audio.js?v=2.0.2"></script>
-<script src="js/input.js?v=2.0.2"></script>
-<script src="js/particles.js?v=2.0.2"></script>
-<script src="js/entity.js?v=2.0.2"></script>
-<script src="js/charsprites.js?v=2.0.2"></script>
-<script src="js/spritedata.js?v=2.0.2"></script>
-<script src="js/tiles.js?v=2.0.2"></script>
-<script src="js/lighting.js?v=2.0.2"></script>
-<script src="js/classes.js?v=2.0.2"></script>
-<script src="js/player.js?v=2.0.2"></script>
-<script src="js/data.js?v=2.0.2"></script>
-<script src="js/enemy.js?v=2.0.2"></script>
-<script src="js/projectile.js?v=2.0.2"></script>
-<script src="js/pickups.js?v=2.0.2"></script>
-<script src="js/allies.js?v=2.0.2"></script>
-<script src="js/taiga.js?v=2.0.2"></script>
-<script src="js/world.js?v=2.0.2"></script>
-<script src="js/progression.js?v=2.0.2"></script>
-<script src="js/save.js?v=2.0.2"></script>
-<script src="js/modes.js?v=2.0.2"></script>
-<script src="js/ui.js?v=2.0.2"></script>
-<script src="js/game.js?v=2.0.2"></script>
-<script src="js/main.js?v=2.0.2"></script>
+<script src="js/utils.js?v=2.1.3"></script>
+<script src="js/pixel.js?v=2.1.3"></script>
+<script src="js/quality.js?v=2.1.3"></script>
+<script src="js/audio.js?v=2.1.3"></script>
+<script src="js/input.js?v=2.1.3"></script>
+<script src="js/particles.js?v=2.1.3"></script>
+<script src="js/entity.js?v=2.1.3"></script>
+<script src="js/charsprites.js?v=2.1.3"></script>
+<script src="js/spritedata.js?v=2.1.3"></script>
+<script src="js/tiles.js?v=2.1.3"></script>
+<script src="js/lighting.js?v=2.1.3"></script>
+<script src="js/classes.js?v=2.1.3"></script>
+<script src="js/player.js?v=2.1.3"></script>
+<script src="js/data.js?v=2.1.3"></script>
+<script src="js/enemy.js?v=2.1.3"></script>
+<script src="js/projectile.js?v=2.1.3"></script>
+<script src="js/pickups.js?v=2.1.3"></script>
+<script src="js/allies.js?v=2.1.3"></script>
+<script src="js/taiga.js?v=2.1.3"></script>
+<script src="js/outdoor.js?v=2.1.3"></script>
+<script src="js/world.js?v=2.1.3"></script>
+<script src="js/progression.js?v=2.1.3"></script>
+<script src="js/save.js?v=2.1.3"></script>
+<script src="js/modes.js?v=2.1.3"></script>
+<script src="js/storysave.js?v=2.1.3"></script>
+<script src="js/storydata.js?v=2.1.3"></script>
+<script src="js/storydata_ch34.js?v=2.1.3"></script>
+<script src="js/storydata_ch56.js?v=2.1.3"></script>
+<script src="js/storydata_ch789.js?v=2.1.3"></script>
+<script src="js/quests.js?v=2.1.3"></script>
+<script src="js/npc.js?v=2.1.3"></script>
+<script src="js/dialogue.js?v=2.1.3"></script>
+<script src="js/storymode.js?v=2.1.3"></script>
+<script src="js/storyui.js?v=2.1.3"></script>
+<script src="js/ui.js?v=2.1.3"></script>
+<script src="js/game.js?v=2.1.3"></script>
+<script src="js/main.js?v=2.1.3"></script>
 </body>
 </html>

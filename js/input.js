@@ -14,8 +14,14 @@ PL.Input = (function () {
     dodge: ['shift'],
     ability1: ['q'],
     ability2: ['e'],
-    pause: ['escape', 'p']
+    pause: ['escape', 'p', 'з'],
+    // story campaign (2.1); Russian layout letters on the same keys
+    interact: ['w', 'arrowup', 'ц'],
+    journal: ['i', 'ш'],
+    map: ['m', 'ь']
   };
+  // While the hero stands next to someone to talk to, W/↑ talk instead of jumping (Space still jumps).
+  let interactNear = false, blocked = false;
   // Holding the attack button keeps the combo going.
   const REPEAT_FIRST_MS = 320, REPEAT_MS = 200;
 
@@ -26,6 +32,7 @@ PL.Input = (function () {
   }
 
   window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return; // typing a name
     const k = normKey(e);
     if (!down.has(k)) {
       justPressed.add(k);
@@ -37,13 +44,18 @@ PL.Input = (function () {
 
   window.addEventListener('keyup', (e) => { down.delete(normKey(e)); });
 
-  function actionDown(action) { return (KEYMAP[action] || []).some(k => down.has(k)) || !!touchState[action]; }
+  function keysFor(action) {
+    if (action === 'jump' && interactNear) return ['space'];
+    return KEYMAP[action] || [];
+  }
+  function actionDown(action) { if (blocked) return false; return keysFor(action).some(k => down.has(k)) || !!touchState[action]; }
   function actionJustPressed(action) {
-    return (KEYMAP[action] || []).some(k => justPressed.has(k)) || !!touchJustPressed[action];
+    if (blocked) return false;
+    return keysFor(action).some(k => justPressed.has(k)) || !!touchJustPressed[action];
   }
 
   // ---------------- Touch controls ----------------
-  const BTN_ACTION = { light: 'light', heavy: 'heavy', jump: 'jump', dodge: 'dodge', q: 'ability1', e: 'ability2' };
+  const BTN_ACTION = { light: 'light', heavy: 'heavy', jump: 'jump', dodge: 'dodge', q: 'ability1', e: 'ability2', talk: 'interact' };
   const touchState = {};
   const touchJustPressed = {};
   const held = {};
@@ -79,6 +91,7 @@ PL.Input = (function () {
   function buttonAt(x, y) {
     let best = null, bestD = Infinity;
     for (const b of buttons) {
+      if (b.el.classList.contains('hidden')) continue; // e.g. the «Говорить» button away from NPCs
       const r = b.el.getBoundingClientRect();
       const pad = r.width * 0.22;
       if (x < r.left - pad || x > r.right + pad || y < r.top - pad || y > r.bottom + pad) continue;
@@ -200,6 +213,14 @@ PL.Input = (function () {
       q: [C, 162, R1 * 2.05], e: [C, 108, R1 * 2.05]
     };
     for (const { el } of buttons) {
+      if (el.dataset.btn === 'talk') {
+        // a wide pill above the ability arc, still inside the right-hand touch area
+        const tw = Math.round(B * 1.9), th = Math.round(B * 0.62), a = 140 * Math.PI / 180, rad = R1 * 2.9;
+        el.style.width = tw + 'px'; el.style.height = th + 'px';
+        el.style.left = Math.round(cx + Math.cos(a) * rad - tw / 2) + 'px';
+        el.style.top = Math.round(cy - Math.sin(a) * rad - th / 2) + 'px';
+        continue;
+      }
       const [size, ang, rad] = spots[el.dataset.btn];
       const a = ang * Math.PI / 180;
       el.style.width = el.style.height = Math.round(size) + 'px';
@@ -226,6 +247,7 @@ PL.Input = (function () {
   }
 
   function getMoveAxis() {
+    if (blocked) return 0;
     if (joyId !== null && Math.abs(joyDX) > 0.2) return PL.U.clamp(joyDX * 1.35, -1, 1);
     let v = 0;
     if (actionDown('left')) v -= 1;
@@ -235,6 +257,10 @@ PL.Input = (function () {
 
   return {
     initTouch, layoutTouch, actionDown, actionJustPressed, getMoveAxis, frameReset,
+    get interactNear() { return interactNear; }, set interactNear(v) { interactNear = !!v; },
+    get blocked() { return blocked; }, set blocked(v) { blocked = !!v; },
+    // raw key check that ignores the cutscene block (story menus use it)
+    keyJustPressed(action) { return (KEYMAP[action] || []).some(k => justPressed.has(k)) || !!touchJustPressed[action]; },
     isTouchDevice: () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0
   };
 })();

@@ -367,6 +367,88 @@ window.PL = window.PL || {};
       pal: { W: '#eef1f2', L: '#ffffff', S: '#c4ced6', D: '#93a2ae', K: '#4a4a52', N: '#26262e', E: '#16161c', C: '#b89a92', M: '#6a2232', T: '#f4ecd8', H: '#6e5034', h: '#9aa0a8' }
     },
 
+    // ======== Story campaign (2.1): villagers of Tikhiy Brod, Rik, forest wolves ========
+    rik: {
+      head: HEAD_HOOD, torso: TORSO_ROBE, torsoAbove: 12, weapon: 'staff',
+      weaponPal: { B: '#8a5a30', W: '#a8723e', g: '#5a3a1e', H: '#8a5a30', h: '#6a4424' },
+      back: { type: 'grid', dx: -5, dy: -1, rows: ['.bbbb.', 'bBBBBb', 'bBkkBb', 'bBBBBb', 'bBBBBb', '.bbbb.'], pal: { B: '#7a5a34', b: '#4a3420', k: '#c8a040' } },
+      pal: Object.assign({ H: '#6a5a44', h: '#463a2a', Y: '#84725a', d: '#2a2218', A: '#6a5a44', a: '#463a2a', L: '#84725a', B: '#5a4a36', G: '#8a6a3a' }, SKIN, { S: '#d8b088' }),
+      limbs: limbs('#6a5a44', '#d8b088', '#4a3a2a', '#3a2a1a')
+    },
+    mirra: {
+      head: HEAD_BARE, headOver: [{ dx: 0, dy: 0, rows: ['..hHh.', '.hHHHh', '..hh..'] }], torso: TORSO_ROBE, torsoAbove: 12,
+      pal: Object.assign({ H: '#8a8478', h: '#5e584e', Y: '#aaa498', A: '#5a3a5a', a: '#3a223a', L: '#7a527a', B: '#e8e0cc', G: '#c8a040' }, SKIN),
+      limbs: limbs('#5a3a5a', '#e6c29a', '#3a223a', '#3a2418')
+    },
+    torvald: {
+      head: HEAD_BARE, headOver: [{ dx: 5, dy: 8, rows: ['hHHHHHH', '.hHHHHh', '..hHHh.', '...hh..'] }], torso: TORSO_LEATHER, weapon: 'axe',
+      legThick: 4, armThick: 4, hipSpread: 3,
+      weaponPal: { M: '#8a8e98', W: '#c8ccd4', m: '#5a5e68' },
+      pal: Object.assign({ H: '#9a9a9a', h: '#6a6a6a', Y: '#bcbcbc', A: '#5a4030', a: '#3a2818', L: '#7a5a40', B: '#2a2a2a', b: '#1a1a1a', G: '#a8a8b0' }, SKIN, { S: '#d8a880', s: '#a8784e' }),
+      limbs: limbs('#8a5a3a', '#d8a880', '#3a3a42', '#2a1a10')
+    },
+    ilva: {
+      head: HEAD_BARE, headOver: [LONG_HAIR], torso: TORSO_ROBE, torsoAbove: 12,
+      pal: Object.assign({ H: '#c86a2a', h: '#8a441a', Y: '#e88a4a', A: '#2a6a6a', a: '#1a4444', L: '#3a8a88', B: '#e8e0c8', G: '#c8a040' }, SKIN),
+      limbs: limbs('#2a6a6a', '#e6c29a', '#1a4444', '#4a3020')
+    },
+    danika: {
+      head: HEAD_HOOD, torso: TORSO_LEATHER, weapon: 'bow', back: quiver('#e8e4d8', '#c8a040', '#6a4a2a', '#4a3018'),
+      pal: Object.assign({ H: '#6a4a2a', h: '#4a3018', Y: '#8a6a3e', d: '#2a1a0e', A: '#4a6a3a', a: '#2e4a24', L: '#6a8a52', B: '#8a5a30', b: '#4a3018', G: '#c8a040' }, SKIN, { E: '#3a5a2a' }),
+      limbs: limbs('#4a6a3a', '#e6c29a', '#5a4a30', '#3a2a18')
+    },
+    oggi: {
+      head: HEAD_BARE, torso: TORSO_LEATHER, legThick: 4, armThick: 4, hipSpread: 3,
+      pal: Object.assign({ H: '#a85a2a', h: '#7a3a1a', Y: '#c87a4a', A: '#f0ece0', a: '#c8c0b0', L: '#ffffff', B: '#8a5a30', b: '#5a3a1e', G: '#c8a040' }, SKIN, { S: '#f0c8a0' }),
+      limbs: limbs('#c87a4a', '#f0c8a0', '#5a4a3a', '#3a2a1a')
+    },
+    tim: {
+      head: HEAD_BARE, torso: TORSO_LEATHER, legScale: 0.64, legThick: 3,
+      pal: Object.assign({ H: '#e0b040', h: '#a87a20', Y: '#f8d870', A: '#3a6ab0', a: '#24447a', L: '#5a8ad0', B: '#8a5a30', b: '#5a3a1e', G: '#c8a040' }, SKIN),
+      limbs: limbs('#3a6ab0', '#e6c29a', '#6a5a3a', '#4a3020')
+    },
+    // Edgar Vale: tall and thin, grey hair, lens glasses, dark-blue travel cloak with brass clasps, a brass surveyor's rod
+    vale: {
+      head: HEAD_BARE, headOver: [{ dx: 6, dy: 7, rows: ['GqGqG', '.GkG.'] }], torso: TORSO_ROBE, torsoAbove: 12, weapon: 'staff', legScale: 1.12,
+      weaponPal: { B: '#c8a040', W: '#ffe9a0', g: '#8a6a20', H: '#c8a040', h: '#8a6a20' },
+      back: { type: 'cape', color: '#1a2448', len: 9 },
+      pal: Object.assign({ H: '#b8b8c0', h: '#888890', Y: '#d8d8e0', A: '#24305e', a: '#141c3e', L: '#34447a', B: '#1a2448', G: '#d8a83a', k: '#2a2a2a', q: '#d8f0ff' }, SKIN, { S: '#e0c4a4', s: '#b49474', E: '#2a3a5a' }),
+      limbs: limbs('#24305e', '#e0c4a4', '#1a1e34', '#2a1a10')
+    },
+    bram: {
+      head: HEAD_BARE, headOver: [{ dx: 1, dy: 0, rows: ['..CCCCCC..', '.CCCCCCCCO', 'CCCCCCCCCO'] }, { dx: 5, dy: 8, rows: ['hHHHHh', '.hHHh.'] }], torso: TORSO_LEATHER, weapon: 'axe',
+      legThick: 4, armThick: 4,
+      weaponPal: { M: '#8a8e98', W: '#c8ccd4', m: '#5a5e68' },
+      pal: Object.assign({ H: '#4a3020', h: '#2a1a10', Y: '#6a4830', C: '#7a5a34', O: '#ffd04a', A: '#6a5a44', a: '#463a2a', L: '#84725a', B: '#3a2a1a', b: '#2a1a10', G: '#a8a8b0' }, SKIN, { S: '#c8a080', s: '#9a7458' }),
+      limbs: limbs('#6a5a44', '#c8a080', '#4a3e30', '#2a1a10')
+    },
+    // Vale's Mechanical Guardian (2.1 mini-boss): a brass-and-steel construct with blue rift-light in its seams
+    vale_guardian: {
+      head: HEAD_GOLEM, torso: TORSO_ROCK, armThick: 6, legThick: 6, hipSpread: 4, armLen: 9, pixelScale: 2,
+      glow: { r: 60, i: 0.22 },
+      pal: { A: '#a8843a', a: '#5e4a20', L: '#e0c070', R: '#6ad9ff', E: '#c8f4ff' },
+      limbs: limbs('#8a8e98', '#5e626a', '#6a6e78', '#4a4e56')
+    },
+    // Taiga hunters (2.1): old Ulf in a fur hood with a boar spear, and Saima the tracker
+    ulf: {
+      head: HEAD_HOOD, headOver: [{ dx: 5, dy: 8, rows: ['hHHHHh', '.hHHh.', '..hh..'] }], torso: TORSO_LEATHER, weapon: 'spear', legThick: 4, armThick: 4,
+      pal: Object.assign({ H: '#8a6a4a', h: '#5a4430', Y: '#c8b49a', d: '#2a1e14', A: '#7a5a3a', a: '#4a3420', L: '#a8845a', B: '#e8e0d0', b: '#5a4430', G: '#c8a040' }, SKIN, { S: '#d0a07a', s: '#a07450' }),
+      limbs: limbs('#7a5a3a', '#d0a07a', '#4a3e30', '#3a2a1a')
+    },
+    saima: {
+      head: HEAD_HOOD, torso: TORSO_LEATHER, weapon: 'bow', back: quiver('#e8e4d8', '#8a8e98', '#5a4430', '#3a2a1a'),
+      pal: Object.assign({ H: '#e8e0d0', h: '#b8ae9c', Y: '#ffffff', d: '#4a4038', A: '#5a6a7a', a: '#3a4652', L: '#7a8a9a', B: '#8a5a30', b: '#4a3018', G: '#c8a040' }, SKIN),
+      limbs: limbs('#5a6a7a', '#e6c29a', '#4a4038', '#3a2a1a')
+    },
+    forest_wolf: {
+      kind: 'quad', body: WOLF_BODY, head: WOLF_HEAD, headOpen: WOLF_HEAD_OPEN, hitW: 26,
+      pal: { A: '#7a7670', a: '#4e4a46', L: '#a8a49c', E: '#ffc83a', T: '#f0ece0', d: '#1e1c1a' }
+    },
+    pack_leader: {
+      kind: 'quad', body: WOLF_BODY, head: WOLF_HEAD, headOpen: WOLF_HEAD_OPEN, hitW: 44, pixelScale: 2,
+      pal: { A: '#4e4a48', a: '#2e2a28', L: '#8a8680', E: '#ff9a2a', T: '#f0ece0', d: '#0e0c0a' }
+    },
+
     // ======== Duel rivals ========
     rival_captain: {
       head: HEAD_HELM, torso: TORSO_ARMOR, weapon: 'sword', back: { type: 'cape', color: '#2a4a9a', len: 6 },

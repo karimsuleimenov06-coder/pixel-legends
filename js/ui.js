@@ -238,9 +238,9 @@ PL.UI = (function () {
 
   // ---------------- Skill tree / character screen ----------------
   function renderSkillTree() {
-    const classId = state.selectedClassId || PL.CLASS_LIST[0];
+    const classId = (PL.Profiles.story && PL.StorySave.data) ? PL.StorySave.data.hero.classId : (state.selectedClassId || PL.CLASS_LIST[0]);
     const cls = PL.CLASSES[classId];
-    const profile = PL.Save.getClassProfile(classId);
+    const profile = PL.Profiles.get(classId);
 
     el('st-level').textContent = profile.level;
     const need = PL.Progression.xpToNext(profile.level);
@@ -256,7 +256,7 @@ PL.UI = (function () {
       btn.disabled = profile.unspentStatPoints <= 0;
       btn.onclick = () => {
         if (PL.Progression.allocateStat(profile, btn.dataset.attrAdd)) {
-          PL.Save.setClassProfile(classId, profile);
+          PL.Profiles.set(classId, profile);
           PL.Audio.sfx.uiClick();
           renderSkillTree();
         }
@@ -274,7 +274,7 @@ PL.UI = (function () {
       if (canUnlock) {
         div.addEventListener('click', () => {
           if (PL.Progression.unlockSkill(classId, profile, node.id)) {
-            PL.Save.setClassProfile(classId, profile);
+            PL.Profiles.set(classId, profile);
             PL.Audio.sfx.levelUp();
             renderSkillTree();
           }
@@ -469,20 +469,28 @@ PL.UI = (function () {
       const action = btn.dataset.action;
       PL.Audio.unlock();
       switch (action) {
-        case 'go-menu': showScreen('menu'); break;
-        case 'go-class-select': showScreen('class'); break;
-        case 'go-mode-select': buildModeCards(); showScreen('mode'); break;
+        case 'go-menu':
+          if (PL.StoryUI && PL.StoryUI.leavePick()) { showScreen('story-name'); break; } // back from the story class pick
+          showScreen('menu'); break;
+        case 'go-class-select': if (PL.StoryUI) PL.StoryUI.leavePick(); showScreen('class'); break;
+        case 'go-mode-select':
+          if (PL.StoryUI && PL.StoryUI.picking) { PL.StoryUI.beginNew(state.selectedClassId); break; }
+          buildModeCards(); showScreen('mode'); break;
         case 'go-stats': renderStats(); showScreen('stats'); break;
         case 'fullscreen': enterFullscreen(); break;
         case 'toggle-graphics': PL.Quality.cycle(); updateGraphicsLabel(); break;
         case 'go-skilltree': renderSkillTree(); showScreen('skilltree'); break;
-        case 'go-back-from-skilltree': showScreen('mode'); break;
+        case 'go-back-from-skilltree': showScreen(PL.Game.story && PL.Game.running ? 'pause' : 'mode'); break;
         case 'wipe-save': confirmWipe(); break;
         case 'pause-game': PL.Game.pause(); showScreen('pause'); break;
-        case 'resume-game': showScreen(null); showHud(true); PL.Game.resume(); break;
+        case 'resume-game':
+          showScreen(null); showHud(true);
+          if (PL.Game.story) PL.Game.story.refreshPlayer(); // points spent in the story pause menu take effect
+          PL.Game.resume(); break;
         case 'quit-to-menu': PL.Game.stop(); showHud(false); showScreen('menu'); break;
         case 'victory-continue': showScreen('mode'); buildModeCards(); break;
         case 'retry-run': if (state.lastModeFactory) startRun(state.lastModeFactory); break;
+        default: if (PL.StoryUI) PL.StoryUI.handle(action);
       }
       if (action && action !== 'pause-game') PL.Audio.sfx.uiClick();
     });
@@ -503,10 +511,12 @@ PL.UI = (function () {
     setupConfirm();
     bindActions();
     PL.Input.initTouch();
+    if (PL.StoryUI) PL.StoryUI.init();
+    if (PL.Dialogue) PL.Dialogue.init();
   }
 
   return {
     init, showScreen, showHud, updateHUD, updateBossWarning, showToast, showLevelUp,
-    showVictory, showDefeat, renderSkillTree, renderStats, state
+    showVictory, showDefeat, renderSkillTree, renderStats, state, openConfirm, enterFullscreen
   };
 })();

@@ -4,7 +4,7 @@ window.PL = window.PL || {};
 PL.Game = (function () {
   let canvas, ctx;
   let player = null, enemies = [], mode = null, profile = null, classId = null;
-  let running = false, paused = false;
+  let running = false, paused = false, frozen = false; // frozen: a story dialogue holds the action (music keeps playing)
   let sessionStats = { kills: 0, xp: 0 };
   let clearTriggered = false, defeatHandled = false;
   let ending = null; // slow-motion beat between the final blow and the result screen
@@ -17,9 +17,10 @@ PL.Game = (function () {
 
   function startRun(cId, modeInstance) {
     classId = cId;
-    profile = PL.Save.getClassProfile(cId);
-    player = new PL.Player(cId, profile);
+    profile = PL.Profiles.get(cId); // story campaign uses its own class progress
     mode = modeInstance;
+    player = new PL.Player(cId, profile);
+    if (mode.decoratePlayer) mode.decoratePlayer(player); // story keepsake bonuses
     enemies = [];
     sessionStats = { kills: 0, xp: 0 };
     clearTriggered = false; defeatHandled = false; ending = null; hitStopT = 0;
@@ -27,7 +28,7 @@ PL.Game = (function () {
     mode.init(exposed);
     player.y = PL.World.groundY;
     PL.World.camera.x = Math.max(0, player.x - PL.VIEW_W / 2);
-    running = true; paused = false;
+    running = true; paused = false; frozen = false;
     PL.UI.showScreen(null);
     PL.UI.showHud(true);
     PL.Audio.startMusic();
@@ -62,9 +63,26 @@ PL.Game = (function () {
   function pause() { paused = true; PL.Audio.stopMusic(); }
   function resume() { paused = false; PL.Audio.startMusic(); }
   function stop() {
-    running = false; paused = false;
+    running = false; paused = false; frozen = false;
     PL.Audio.stopMusic();
+    if (mode && mode.dispose) mode.dispose();
   }
+  function freeze(on) { frozen = !!on; }
+
+  // Story campaign: swap the hero (class change, level-up from a quest reward) without restarting the run.
+  function rebuildPlayer(cId) {
+    const old = player;
+    classId = cId || classId;
+    profile = PL.Profiles.get(classId);
+    player = new PL.Player(classId, profile);
+    if (mode && mode.decoratePlayer) mode.decoratePlayer(player);
+    if (old) {
+      player.x = old.x; player.y = old.y; player.facing = old.facing;
+      player.hp = Math.max(1, Math.round(player.maxHp * Math.min(1, old.hp / old.maxHp)));
+    }
+    return player;
+  }
+  function resetDefeat() { defeatHandled = false; clearTriggered = false; ending = null; }
 
   function finishRun(victory, info) {
     running = false;
@@ -77,13 +95,15 @@ PL.Game = (function () {
     profile.stats.damageDealt += player.totalDamageDealt;
     profile.stats.damageTaken += player.totalDamageTaken;
     if (!victory) profile.stats.deaths++;
-    PL.Save.setClassProfile(classId, profile);
+    PL.Profiles.set(classId, profile);
 
-    const g = PL.Save.getGlobal();
-    g.totals.kills += sessionStats.kills;
-    g.totals.runs++;
-    if (!victory) g.totals.deaths++;
-    PL.Save.setGlobal(g);
+    if (!PL.Profiles.story) { // campaign runs never touch the regular modes' records
+      const g = PL.Save.getGlobal();
+      g.totals.kills += sessionStats.kills;
+      g.totals.runs++;
+      if (!victory) g.totals.deaths++;
+      PL.Save.setGlobal(g);
+    }
 
     const resultInfo = {
       label: info.label, xpGained, levelsGained: levelResult.levelsGained,
@@ -103,6 +123,7 @@ PL.Game = (function () {
   function update(dt) {
     if (!running || paused || !player) return;
     dt = Math.min(dt, 0.033);
+    if (frozen) { if (mode && mode.onFrozenUpdate) mode.onFrozenUpdate(dt, exposed); return; }
     const realDt = dt;
     if (hitStopT > 0) {
       hitStopT -= realDt;
@@ -169,6 +190,7 @@ PL.Game = (function () {
     ctx.translate(0, offY);
     PL.World.renderScene(ctx, camX, dt);
     PL.Hazards.render(ctx, camX);
+    if (mode && mode.renderWorld && running) mode.renderWorld(ctx, camX);
     if (player) {
       for (const e of enemies) e.render(ctx, camX);
       PL.Allies.render(ctx, camX);
@@ -185,6 +207,7 @@ PL.Game = (function () {
     PL.Particles.render(ctx, camX);
     ctx.restore();
     PL.World.renderVignette(ctx);
+    if (mode && mode.renderScreen && running) mode.renderScreen(ctx, dt);
     PL.CharSprites.endFrame();
   }
 
@@ -196,11 +219,14 @@ PL.Game = (function () {
     get world() { return PL.World; },
     focusEnemy: null,
     spawnPlayerAt, repositionPlayer, setEnemyFocus, healPlayer, announceBoss, toast,
-    finishVictory, finishDefeat
+    finishVictory, finishDefeat, rebuildPlayer, resetDefeat
   };
 
   return {
-    init, startRun, update, render, pause, resume, stop, hitStop,
+    init, startRun, update, render, pause, resume, stop, hitStop, freeze, rebuildPlayer,
+    get frozen() { return frozen; },
+    get mode() { return mode; },
+    get story() { return running && mode && mode.isStory ? mode : null; },
     get inHitStop() { return hitStopT > 0; },
     get player() { return player; },
     get enemies() { return enemies; },

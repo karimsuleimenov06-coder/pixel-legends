@@ -744,7 +744,7 @@ PL.Player = class Player extends PL.Entity {
     if (!blink) PL.CharSprites.draw(ctx, this.classId, cx, groundY, this.facing, pose, this.hitFlash > 0 || pactFlash);
     if (this.empowerTimer > 0) PL.Lighting.add(this.x, this.y - this.h * 0.5, 50, 0.35, false, '#b06aff');
     if (this.guardTimer > 0) PL.Lighting.add(this.x + this.facing * 8, this.y - this.h * 0.5, 40, 0.3, false, '#8ab0ff');
-    PL.Rig.drawNameTag(ctx, cx, groundY, PL.CharSprites.height(this.classId) + 3, this.classDef.name, this.classDef.palette.accent);
+    if (!this.hideNameTag) PL.Rig.drawNameTag(ctx, cx, groundY, PL.CharSprites.height(this.classId) + 3, this.classDef.name, this.classDef.palette.accent);
     this.renderTelegraph(ctx, camX, groundY);
   }
 

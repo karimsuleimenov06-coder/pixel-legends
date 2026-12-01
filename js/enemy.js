@@ -629,7 +629,7 @@ PL.Boss = class Boss extends PL.Enemy {
       case 'summonAdds': {
         if (a.hasHit) return;
         for (let i = 0; i < p.count; i++) {
-          const spawnDef = PL.U.choose(PL.ENEMY_DEFS.slice(0, 5));
+          const spawnDef = PL.U.choose(this.cfg.summonPool || PL.ENEMY_DEFS.slice(0, 5)); // story bosses bring their own minions
           const ex = PL.U.clamp(this.x + PL.U.rand(-80, 80), 40, PL.World.width - 40);
           const e = PL.createEnemy(spawnDef, ex, { hp: 0.6, dmg: 0.7 }); // weaker minions than regular foes
           e.xp = Math.round(e.xp * 0.5);
