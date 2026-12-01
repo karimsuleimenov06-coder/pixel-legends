@@ -133,7 +133,7 @@ PL.Player = class Player extends PL.Entity {
       this.vx = moveAxis * this.spd * this.slowMult;
       if (moveAxis !== 0) this.facing = moveAxis > 0 ? 1 : -1;
     } else if (casting) {
-      this.vx = moveAxis * this.spd * this.slowMult * 0.55;
+      this.vx = moveAxis * this.spd * this.slowMult * 0.4;
     } else if (this.state !== 'dodge') {
       this.vx = PL.U.approach(this.vx, 0, this.spd * 7 * dt);
     }
@@ -661,6 +661,8 @@ PL.Player = class Player extends PL.Entity {
 
   takeDamage(amount, opts) {
     if (this.parryTimer > 0 && this.alive && !this.isInvuln()) { this.parrySuccess(amount, opts); return false; }
+    // Melee classes have to stand in harm's way: their close-combat stance shrugs off part of every hit.
+    if (this.classDef.meleeGuard) amount *= 1 - this.classDef.meleeGuard;
     const guarding = this.guardTimer > 0 && this.alive && !this.isInvuln();
     const steadfast = guarding || (!!this.flurry && this.alive && !this.isInvuln()); // no flinch, no knockback
     if (guarding) {

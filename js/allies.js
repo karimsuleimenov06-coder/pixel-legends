@@ -11,7 +11,7 @@ PL.Ally = class Ally extends PL.Entity {
     this.owner = owner;
     this.slot = opts.slot || 0;
     this.power = opts.power || 1;
-    this.maxHp = Math.round(owner.maxHp * 0.55 * this.power);
+    this.maxHp = Math.round(owner.maxHp * 0.45 * this.power);
     this.hp = this.maxHp;
     this.def = owner.def;
     this.spd = 150;
@@ -123,7 +123,7 @@ PL.Ally = class Ally extends PL.Entity {
     for (const e of enemies) {
       if (!e.alive || !PL.U.aabbOverlap(hb, e.rect())) continue;
       const isCrit = PL.U.rollCrit(this.owner.crit * 0.5);
-      let dmg = this.owner.str * 0.65 * this.power * this.damageMult();
+      let dmg = this.owner.str * 0.5 * this.power * this.damageMult();
       if (isCrit) dmg *= 1.8;
       const final = PL.U.mitigate(dmg, e.def || 0);
       e.takeDamage(final, { knockback: 90, knockUp: -110, fromRight: this.facing < 0, fromAlly: true });

@@ -125,7 +125,7 @@ PL.UI = (function () {
         <div class="class-desc">${cls.desc}</div>
         <div class="class-stats-mini">
           <span>HP ${cls.base.hp}</span><span>СИЛ ${cls.base.str}</span>
-          <span>ЗАЩ ${cls.base.def}</span><span>СКОР ${cls.base.spd}</span><span>КРИТ ${cls.base.crit}%</span>
+          <span>ЗАЩ ${cls.base.def}</span><span>СКОР ${cls.base.spd}</span><span>КРИТ ${cls.base.crit}%</span>${cls.meleeGuard ? `<span class="melee-guard" title="Стойка ближнего боя: получает на ${Math.round(cls.meleeGuard * 100)}% меньше урона">СТОЙКА −${Math.round(cls.meleeGuard * 100)}%</span>` : ''}
         </div>`;
       card.querySelector('.class-icon').appendChild(spriteArt(id));
       card.addEventListener('click', () => {
